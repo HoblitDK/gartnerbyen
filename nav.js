@@ -1,16 +1,17 @@
 // Finds the way on foot. One map with half-metre squares; the distance to the goal is worked out once for every square,
 // so "the nearest container" and "the way from here" are both read straight from it.
-const X0 = -310, Z0 = -265, NX = 1320, NZ = 1110, S = .5;
+const X0 = -310, Z0 = -265, NX = 1320, NZ = 1150, S = .5;
 // closed or private yard of Odense Renovation: only used when there is no other way
 export const PRIVATE = [[-150, 28], [-222, 128], [-205, 157], [-178, 146], [-135, 159], [-85, 125], [-80, 62], [-100, 45]].map(([x, y]) => [x, -y]);
 let cost, H, open;
-// paths: the mapped roads and footpaths as flat lists x, z, x, z ... A route stays on them for as long as it can:
-// other paving costs seven times as much, grass ten times, so they are only used from where you stand to the nearest path, and at the end.
-export function makeGrid(free, ground, slow, inside, paths) {
-  cost = new Uint8Array(NX*NZ); H = new Float32Array(NX*NZ); open = free; const road = new Uint8Array(NX*NZ);
-  for (const P of paths) for (let i = 2; i < P.length; i += 2) { const dx = P[i]-P[i-2], dz = P[i+1]-P[i-1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz)/.7)); for (let s = 0; s <= n; s++) { const I = Math.floor((P[i-2]+dx*s/n-X0)/S), J = Math.floor((P[i-1]+dz*s/n-Z0)/S); for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (a*a+b*b < 18 && I+a >= 0 && I+a < NX && J+b >= 0 && J+b < NZ) road[(J+b)*NX+I+a] = 1; } }
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0+i*S, z = Z0+j*S; if (!(free(x+.12, z+.12) && free(x+.38, z+.12) && free(x+.12, z+.38) && free(x+.38, z+.38))) continue; const k = j*NX+i, s = slow(x+.25, z+.25); H[k] = ground(x+.25, z+.25); cost[k] = road[k] ? 2 : [14, 20, 40][s]; if (x < -78 && z < -26 && z > -160 && inside(x, z, PRIVATE)) cost[k] = 60; }
-  const c = cost.slice(); for (let j = 1; j < NZ-1; j++) for (let i = 1; i < NX-1; i++) { const k = j*NX+i; if (c[k] && !(c[k-1] && c[k+1] && c[k-NX] && c[k+NX])) cost[k] = c[k]+(c[k] > 2 ? 4 : 1); }
+// kind: what the ground is made of (data/surf.png, made by build/cls.py): 1 pavement or path, 2 carriageway, 3 grass, 4 other paving, 5 shared lane, 6 parking bay.
+// A walk keeps to pavements and paths. The carriageway is dear enough that one only crosses it, and grass is used from where you stand to the nearest path, and at the end.
+const PRICE = [14, 2, 12, 22, 4, 5, 16];
+export function makeGrid(free, ground, slow, inside, kind) {
+  cost = new Uint8Array(NX*NZ); H = new Float32Array(NX*NZ); open = free;
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0+i*S, z = Z0+j*S; if (!(free(x+.12, z+.12) && free(x+.38, z+.12) && free(x+.12, z+.38) && free(x+.38, z+.38))) continue; const k = j*NX+i, s = slow(x+.25, z+.25), g = kind[k]; H[k] = ground(x+.25, z+.25); cost[k] = Math.max(PRICE[g], s === 2 && g !== 1 && g !== 2 && g !== 5 ? 40 : 0); if (g !== 1 && x < -78 && z < -26 && z > -160 && inside(x, z, PRIVATE)) cost[k] = 60; }
+  // a little dearer along a wall or the edge of the grass, so that the line keeps to the middle of the path
+  const c = cost.slice(); for (let j = 2; j < NZ-2; j++) for (let i = 2; i < NX-2; i++) { const k = j*NX+i, v = c[k]; if (!v) continue; const n = [c[k-1], c[k+1], c[k-NX], c[k+NX]]; if (n.includes(0)) cost[k] = v+(v > 2 ? 4 : 1); else if (v < 6 && n.some(w => w > v+3)) cost[k] = v+1; else if (v < 6 && !(c[k-2] && c[k+2] && c[k-NX*2] && c[k+NX*2])) cost[k] = v+1; }
 }
 const line = (x, z, X, Z) => { const n = Math.ceil(Math.hypot(X-x, Z-z)/.1); for (let i = 1; i <= n; i++) if (!open(x+(X-x)*i/n, z+(Z-z)*i/n)) return false; return true; };
 const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], W = [5, 5, 5, 5, 7, 7, 7, 7];
