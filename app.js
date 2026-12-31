@@ -201,6 +201,9 @@ function openNav(v) { $('nav').classList.toggle('open', v); $('nopen').setAttrib
 $('nopen').onclick = () => openNav(!$('nav').classList.contains('open')); $('nend').onclick = () => { if (aim) setAim(aim); };
 // phone: the places move from the bottom bar into the list under "Find vej", and a chosen route shows only its own information
 const small = matchMedia('(max-width:720px),(max-height:560px),(pointer:coarse)'), layout = () => { document.documentElement.classList.toggle('m', small.matches); if (small.matches) $('nplaces').append($('places')); else $('dock').prepend($('places')); openNav(false); }; small.addEventListener('change', layout); layout();
+// phone: no pull to refresh, page bounce, pinch zoom or swipe back that starts on the picture or the joystick. The list and the time slider still move.
+document.addEventListener('touchmove', e => { if (small.matches && e.cancelable && !e.target.closest?.('#nlist, input, #src')) e.preventDefault(); }, { passive: false });
+for (const el of [pad, canvas]) el.addEventListener('touchstart', e => { if (small.matches && e.cancelable) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
 
 // ---------- start where the person stands. The position stays in the browser ----------
 const canPlace = 'geolocation' in navigator && window.top === window.self && isSecureContext; $('nhere').hidden = !canPlace;
