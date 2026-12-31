@@ -138,7 +138,7 @@ document.addEventListener('pointerlockchange', () => { locked = document.pointer
 document.addEventListener('mousemove', e => { if (locked) looked = performance.now(); if (locked && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX, e.movementY, .0022); });
 function lock(e) { const no = () => { if (performance.now()-freed > 2000) noLock = true; walkTo(e.clientX, e.clientY); }; if (noLock || !canvas.requestPointerLock) return no(); try { canvas.requestPointerLock()?.catch?.(no); } catch { no(); } }
 const touch = new Map();
-canvas.addEventListener('pointerdown', e => { if (locked || document.pointerLockElement) { if (e.button === 0) { const b = canvas.getBoundingClientRect(); walkTo(b.left+b.width/2, b.top+b.height/2); } return; } try { canvas.setPointerCapture(e.pointerId); } catch {} looked = performance.now(); touch.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp }); canvas.classList.add('drag'); $('hint').hidden = true; });
+canvas.addEventListener('pointerdown', e => { if (locked || document.pointerLockElement) { if (e.button === 0) { const b = canvas.getBoundingClientRect(); walkTo(b.left+b.width/2, b.top+b.height/2); } return; } try { canvas.setPointerCapture(e.pointerId); } catch {} looked = performance.now(); touch.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp }); canvas.classList.add('drag'); $('hint').hidden = true; openNav(false); });
 canvas.addEventListener('pointermove', e => { const t = touch.get(e.pointerId); if (!t) return; if (e.pointerType === 'touch') { yaw += (e.clientX-t.x)*.0052; pitch = clamp(pitch+(e.clientY-t.y)*.0052, -1.45, 1.45); } else turn(e.clientX-t.x, e.clientY-t.y, .0036); t.x = e.clientX; t.y = e.clientY; });
 const end = e => { const t = touch.get(e.pointerId); touch.delete(e.pointerId); if (!touch.size) canvas.classList.remove('drag'); if (!t || e.type === 'pointercancel' || Math.hypot(e.clientX-t.sx, e.clientY-t.sy) > 6 || e.timeStamp-t.t > 400) return; if (e.pointerType === 'touch') walkTo(e.clientX, e.clientY); else if (e.button === 0) lock(e); };
 function walkTo(cx, cy) { if (fly) return; setAuto(false);
@@ -152,13 +152,13 @@ function setFly(v) { if (v) setAuto(false); fly = v; $('fly').setAttribute('aria
 $('fly').onclick = () => setFly(!fly); $('run').onclick = () => { run = !run; $('run').setAttribute('aria-pressed', run); };
 for (const [id, v] of [['up', 1], ['down', -1]]) { $(id).addEventListener('pointerdown', e => { lift = v; $(id).setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) $(id).addEventListener(n, () => lift = 0); }
 $('hour').oninput = e => { ownTime = true; setHour(+e.target.value); };
-$('places').innerHTML = PLACES.map((p, i) => `<button data-i="${i}">${p[1]}</button>`).join(''); $('places').onclick = e => { const i = e.target.dataset.i; if (i != null) { go(PLACES[i]); lastA = [9, 9]; } };
-function toggleMap() { if (locked) document.exitPointerLock(); const m = $('map'); m.classList.toggle('big'); $('mapb').setAttribute('aria-expanded', m.classList.contains('big')); }
+$('places').innerHTML = PLACES.map((p, i) => `<button data-i="${i}">${p[1]}</button>`).join(''); $('places').onclick = e => { const i = e.target.dataset.i; if (i != null) { go(PLACES[i]); lastA = [9, 9]; openNav(false); if (aim) findWay(); } };
+function toggleMap() { if (showing) return endShow(true); if (locked) document.exitPointerLock(); const m = $('map'); m.classList.toggle('big'); $('mapb').setAttribute('aria-expanded', m.classList.contains('big')); }
 // the list of controls: H hides it, and the browser remembers the choice
 function toggleKeys() { const m = $('keys').classList.toggle('min'); $('keysb').lastElementChild.textContent = m ? 'Vis taster' : 'Skjul'; $('keysb').setAttribute('aria-expanded', !m); try { localStorage.setItem('keys', m ? 'min' : ''); } catch {} }
 $('keysb').onclick = () => { toggleKeys(); $('keysb').blur(); }; try { if (localStorage.getItem('keys') === 'min') toggleKeys(); } catch {}
-$('mapb').onclick = toggleMap; const MX = 590, MZ = 420, MO = [-240, -130];
-$('mapi').onclick = e => { const m = $('map'); if (!m.classList.contains('big')) return toggleMap(); const b = $('mapi').getBoundingClientRect(), [x, z] = near(MO[0]+(e.clientX-b.left)/b.width*MX, MO[1]+(e.clientY-b.top)/b.height*MZ); pos.set(x, ground(x, z)+(fly ? 25 : eye), z); goal = null; toggleMap(); };
+$('mapb').onclick = toggleMap; const MX = 650, MZ = 540, MO = [-300, -250];
+$('mapi').onclick = e => { const m = $('map'); if (showing) return endShow(true); if (!m.classList.contains('big')) return toggleMap(); const b = $('mapi').getBoundingClientRect(), [x, z] = near(MO[0]+(e.clientX-b.left)/b.width*MX, MO[1]+(e.clientY-b.top)/b.height*MZ); pos.set(x, ground(x, z)+(fly ? 25 : eye), z); goal = null; toggleMap(); };
 // ---------- find the way: nothing is shown until a place is chosen, then only that one ----------
 const AIM = { waste: { name: 'Nærmeste affaldscontainer', id: 'nwaste', near: 3 }, yard: { name: 'Genbrugsstation Snapindvej', id: 'nyard', near: 7 } };
 let aim = null, way = null, auto = false, looked = 0, wayAt = new THREE.Vector3(1e9), wayT = 0;
@@ -166,15 +166,24 @@ const YEL = new THREE.MeshBasicMaterial({ color: 0xffb71f, toneMapped: false, si
 const arrows = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.42, .42, 0, .12, .42, 0, .4, 0, 0, -.14, -.42, 0, .4, -.42, 0, .12], 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]); const m = new THREE.InstancedMesh(g, YEL, 160); m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
 const pin = (() => { const c = Object.assign(document.createElement('canvas'), { width: 128, height: 160 }), g = c.getContext('2d'); g.fillStyle = '#ffb71f'; g.strokeStyle = '#1c1606'; g.lineWidth = 7; g.beginPath(); g.moveTo(64, 154); g.bezierCurveTo(20, 96, 8, 84, 8, 60); g.arc(64, 60, 56, Math.PI, 0); g.bezierCurveTo(120, 84, 108, 96, 64, 154); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1c1606'; g.beginPath(); g.arc(64, 60, 20, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, toneMapped: false })); s.center.set(.5, 0); s.renderOrder = 9; s.visible = false; scene.add(s); return s; })();
 function goals(k) { if (k === 'yard') return [ENTRY]; const o = []; for (const [n, l] of Object.entries(M.lib)) if (/^Container_(Own_|Rest|Paper|Plastic)/.test(n)) for (let i = 0; i < l.i.length; i += 10) o.push([l.i[i], l.i[i+2]]); return o; }
-function setAim(k) { aim = aim === k ? null : k; setAuto(false); way = null; wayAt.set(1e9, 0, 0); for (const [n, a] of Object.entries(AIM)) $(a.id).setAttribute('aria-pressed', n === aim); arrows.visible = pin.visible = false; $('nway').hidden = !aim; $('mapl').setAttribute('points', ''); if (aim) { const a = AIM[aim]; a.goals ||= goals(aim); a.field ||= field(a.goals); findWay(); } }
-function setAuto(v) { if (auto === v) return; auto = v; $('nauto').textContent = v ? 'Stop' : 'Gå derhen'; if (!v) goal = null; }
+function setAim(k) { aim = aim === k ? null : k; setAuto(false); way = null; wayAt.set(1e9, 0, 0); for (const [n, a] of Object.entries(AIM)) $(a.id).setAttribute('aria-pressed', n === aim); arrows.visible = pin.visible = false; $('nway').hidden = !aim; $('nav').classList.toggle('tour', !!aim); if (aim) { openNav(false); $('nname').textContent = AIM[aim].name; } $('mapl').setAttribute('points', ''); $('mapg').setAttribute('visibility', 'hidden'); if (aim) { const a = AIM[aim]; a.goals ||= goals(aim); a.field ||= field(a.goals); findWay(); if (way && way.length >= a.near) showWay(); } }
+// a chosen route is first shown on the big map, long enough to read it, and then the walk begins. A tap on the map starts at once, walking oneself calls it off.
+let showing = 0;
+function showWay() {
+  const L = way.line, all = way.length, ms = all < 300 ? 4000 : 6000, t0 = performance.now(), me = showing = t0, draw = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms*.45; if (locked) document.exitPointerLock();
+  $('mcap').innerHTML = '<b></b><span></span>'; $('mcap').firstChild.textContent = AIM[aim].name; $('mcap').lastChild.textContent = $('ntext').textContent+'. Turen starter om lidt, eller tryk på kortet.'; $('map').classList.add('big', 'show');
+  const f = () => { if (showing !== me) return; const t = performance.now()-t0; if (t > ms) return endShow(true); let left = all*Math.min(1, t/draw), P = [L[0]]; for (let i = 1; i < L.length && left > 0; i++) { const d = Math.hypot(L[i][0]-L[i-1][0], L[i][1]-L[i-1][1]), s = Math.min(1, left/Math.max(d, 1e-6)); P.push([L[i-1][0]+(L[i][0]-L[i-1][0])*s, L[i-1][1]+(L[i][1]-L[i-1][1])*s]); left -= d; } if (t < draw+200) mapLine(P); requestAnimationFrame(f); }; f();
+}
+function endShow(start) { showing = 0; $('map').classList.remove('big', 'show'); $('mapb').setAttribute('aria-expanded', false); if (way) mapLine(way.line); if (start && aim) { if (fly) setFly(false); findWay(); setAuto(true); } }
+const mapLine = L => $('mapl').setAttribute('points', L.map(p => p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '));
+function setAuto(v) { if (!v && showing) endShow(false); if (auto === v) return; auto = v; $('nauto').textContent = v ? 'Stop' : 'Gå derhen'; if (!v) goal = null; }
 function findWay() {
   const a = AIM[aim]; way = route(a.field, pos.x, pos.z); wayAt.copy(pos); if (!way) { $('ntext').textContent = 'Der er ingen vej herfra. Gå lidt tættere på en sti.'; arrows.visible = pin.visible = false; $('nauto').hidden = true; return; }
   const L = way.line, there = way.length < a.near, g = a.goals[way.goal]; if (there) setAuto(false); $('nauto').hidden = there;
   $('ntext').textContent = there ? 'Du er fremme.'+(aim === 'yard' ? ' Tjek åbningstiden på odenserenovation.dk.' : '') : (way.length < 1000 ? Math.round(way.length/5)*5+' m' : (way.length/1000).toFixed(1).replace('.', ',')+' km')+', ca. '+Math.max(1, Math.round(way.length/80))+' min. til fods';
   // arrows sit at fixed distances from the goal, so they stay still while you walk
   let n = 0, rest = way.length; const e = new THREE.Euler(), o = _m; for (let i = 1; i < L.length && n < 160; i++) { const A = L[i-1], B = L[i], d = Math.hypot(B[0]-A[0], B[1]-A[1]); for (let r = Math.floor(rest/1.5)*1.5; r > rest-d && n < 160; r -= 1.5) { const s = (rest-r)/d; if (way.length-r < 1.2 || r < .8) continue; const x = A[0]+(B[0]-A[0])*s, z = A[1]+(B[1]-A[1])*s, dx = (B[0]-A[0])/d, dz = (B[1]-A[1])/d, y = Math.max(ground(x, z), ground(x+dx*.4, z+dz*.4), ground(x-dx*.4, z-dz*.4))+.07; o.compose(_p.set(x, y, z), _q.setFromEuler(e.set(0, Math.atan2(-dx, -dz), 0)), _s.set(1, 1, 1)); arrows.setMatrixAt(n++, o); } rest -= d; }
-  arrows.count = n; arrows.instanceMatrix.needsUpdate = true; arrows.visible = n > 0 && !there; pin.position.set(g[0], ground(g[0], g[1])+(aim === 'yard' ? 3 : 1.7), g[1]); pin.visible = true; $('mapl').setAttribute('points', L.map(p => p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '));
+  arrows.count = n; arrows.instanceMatrix.needsUpdate = true; arrows.visible = n > 0 && !there; pin.position.set(g[0], ground(g[0], g[1])+(aim === 'yard' ? 3 : 1.7), g[1]); pin.visible = true; if (!showing) mapLine(L); const E = $('mapg'); E.setAttribute('cx', g[0]); E.setAttribute('cy', g[1]); E.setAttribute('visibility', 'visible');
 }
 function guide(t) { if (!aim) return; if (t-wayT > 300 && Math.hypot(pos.x-wayAt.x, pos.z-wayAt.z) > .7) { wayT = t; findWay(); } if (pin.visible) { const d = pin.position.distanceTo(cam.position), h = Math.max(.9, d*.055); pin.scale.set(h*.8, h, 1); } }
 function follow(dt) {
@@ -188,7 +197,11 @@ function follow(dt) {
   if (performance.now()-looked > 1500) { let d = Math.atan2(-(far[0]-pos.x), -(far[1]-pos.z))-yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d*(1-Math.exp(-dt*2.5)); pitch += (-.08-pitch)*(1-Math.exp(-dt*1.5)); }
 }
 for (const k in AIM) $(AIM[k].id).onclick = e => { setAim(k); e.currentTarget.blur(); }; $('nauto').onclick = () => { if (fly) setFly(false); findWay(); setAuto(!auto); $('nauto').blur(); };
-$('nopen').onclick = () => { const v = $('nav').classList.toggle('open'); $('nopen').setAttribute('aria-expanded', v); };
+function openNav(v) { $('nav').classList.toggle('open', v); $('nopen').setAttribute('aria-expanded', v); }
+$('nopen').onclick = () => openNav(!$('nav').classList.contains('open')); $('nend').onclick = () => { if (aim) setAim(aim); };
+// phone: the places move from the bottom bar into the list under "Find vej", and a chosen route shows only its own information
+const small = matchMedia('(max-width:720px),(max-height:560px),(pointer:coarse)'), layout = () => { document.documentElement.classList.toggle('m', small.matches); if (small.matches) $('nplaces').append($('places')); else $('dock').prepend($('places')); openNav(false); }; small.addEventListener('change', layout); layout();
+
 // ---------- start where the person stands. The position stays in the browser ----------
 const canPlace = 'geolocation' in navigator && window.top === window.self && isSecureContext; $('nhere').hidden = !canPlace;
 const say = t => { $('say').textContent = t; $('say').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('say').hidden = true, 7000); };
