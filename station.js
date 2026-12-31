@@ -1,21 +1,29 @@
 // Genbrugsstation Snapindvej, built on the page itself: yard, fence, gates and sign.
-// Known from the map (OpenStreetMap through Overture): the outline and the three gates. Guessed: skips, fence and sign.
+// Known: the outline and the three gates (OpenStreetMap through Overture), and the places of the containers, lamps and trees (measured on an aerial photo).
+// Guessed: fence, sign, and which container holds what. The names on the signs are Odense Renovation's own for Snapindvej.
 import * as THREE from './three.module.min.js';
 export const OUTLINE = [[-202, 248], [-210, 247], [-217, 244], [-232, 228], [-234, 219], [-235, 211], [-231, 203], [-220, 192], [-208, 185], [-197, 179], [-190, 175], [-169, 163], [-164, 160], [-151, 186], [-150, 195], [-151, 202], [-153, 208], [-187, 243], [-193, 246]].map(([x, y]) => [x, -y]);
 const GATES = [[-208, -185], [-190, -175], [-169, -163]];
-export const ENTRY = [-172, -157];
+export const ENTRY = [-190, -199];
 export const inside = (x, z, P) => { let c = false; for (let i = 0, j = P.length-1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0]-P[i][0])*(z-P[i][1])/(P[j][1]-P[i][1])+P[i][0]) c = !c; return c; };
-export function buildStation(ground, block, material) {
+const edge = (x, z) => { let m = 1e9; OUTLINE.forEach((A, i) => { const B = OUTLINE[(i+1)%OUTLINE.length], X = B[0]-A[0], Z = B[1]-A[1], s = Math.max(0, Math.min(1, ((x-A[0])*X+(z-A[1])*Z)/(X*X+Z*Z))); m = Math.min(m, Math.hypot(x-A[0]-X*s, z-A[1]-Z*s)); }); return m; };
+export function buildStation(ground, block, material, yard) {
   const p = [], n = [], t = [], c = [], m = [], ix = [];
-  const quad = (a, b, C, d, N, col, layer, uv) => { const o = p.length/3; [a, b, C, d].forEach((v, k) => { p.push(...v); n.push(...N); const u = uv ? uv[k] : [0, 0]; t.push(u[0]*4096, u[1]*4096); c.push(...col); m.push(layer, 0, 0, 0); }); ix.push(o, o+1, o+2, o, o+2, o+3); };
+  const quad = (a, b, C, d, N, col, layer, uv) => { const o = p.length/3; [a, b, C, d].forEach((v, k) => { p.push(...v); n.push(...N); const u = uv ? uv[k] : [0, 0]; t.push(u[0]*4096, u[1]*4096); c.push(...(col.length === 4 && col[0].length ? col[k] : col)); m.push(layer, 0, 0, 0); }); ix.push(o, o+1, o+2, o, o+2, o+3); };
   const PLAIN = 255, rgb = (r, g, b, ro = .75) => [Math.sqrt(r), Math.sqrt(g), Math.sqrt(b), ro];
   // a box turned by angle a about its own foot; tilt lifts its far end (for the gate arms)
   const box = (x, y, z, w, h, d, a, col, tilt = 0) => { const ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt);
     const f = (X, Y, Z) => { const q = X*ct-Y*st, r = X*st+Y*ct; return [x+q*ca+Z*sa, y+r, z-q*sa+Z*ca]; }, N = (X, Y, Z) => { const o = f(0, 0, 0), e = f(X, Y, Z); return e.map((v, k) => v-o[k]); };
     const l = tilt ? 0 : -w/2, r = l+w, B = -d/2, F = d/2;
     quad(f(l, 0, F), f(r, 0, F), f(r, h, F), f(l, h, F), N(0, 0, 1), col, PLAIN); quad(f(r, 0, B), f(l, 0, B), f(l, h, B), f(r, h, B), N(0, 0, -1), col, PLAIN); quad(f(r, 0, F), f(r, 0, B), f(r, h, B), f(r, h, F), N(1, 0, 0), col, PLAIN); quad(f(l, 0, B), f(l, 0, F), f(l, h, F), f(l, h, B), N(-1, 0, 0), col, PLAIN); quad(f(l, h, F), f(r, h, F), f(r, h, B), f(l, h, B), N(0, 1, 0), col, PLAIN); };
-  // asphalt over the whole yard, one metre squares that follow the ground
-  for (let x = -236; x < -149; x++) for (let z = -249; z < -159; z++) if (inside(x+.5, z+.5, OUTLINE)) { const v = [[x, z+1], [x+1, z+1], [x+1, z], [x, z]].map(([X, Z]) => [X, ground(X, Z)+.035, Z]); quad(...v, [0, 1, 0], [1, 1, 1, .92], 0, v.map(q => [q[0]*.25, q[2]*.25])); }
+  // the loop road is grey asphalt, the island in the middle is paler and browner
+  const road = [.29, .295, .3, .92], isle = [.415, .4, .375, .92], tone = (x, z) => { const s = Math.max(0, Math.min(1, (edge(x, z)-8)/1.2)); return road.map((v, k) => v+(isle[k]-v)*s); };
+  const tile = (x, z, w) => { const v = [[x, z+w], [x+w, z+w], [x+w, z], [x, z]]; quad(...v.map(([X, Z]) => [X, ground(X, Z)+.035, Z]), [0, 1, 0], v.map(q => tone(...q)), PLAIN); };
+  for (let x = -236; x < -149; x++) for (let z = -249; z < -159; z++) { const n4 = [[0, 0], [1, 0], [0, 1], [1, 1]].filter(([u, v]) => inside(x+u, z+v, OUTLINE)).length; if (n4 === 4) tile(x, z, 1); else if (n4 || inside(x+.5, z+.5, OUTLINE)) for (let u = 0; u < 1; u += .25) for (let v = 0; v < 1; v += .25) if (inside(x+u+.125, z+v+.125, OUTLINE)) tile(x+u, z+v, .25); }
+  // concrete kerb along the edge, not in the gates
+  OUTLINE.forEach((A, i) => { const B = OUTLINE[(i+1)%OUTLINE.length], L = Math.hypot(B[0]-A[0], B[1]-A[1]), k = Math.ceil(L), a = Math.atan2(-(B[1]-A[1]), B[0]-A[0]); for (let j = 0; j < k; j++) { const s = (j+.5)/k, x = A[0]+(B[0]-A[0])*s, z = A[1]+(B[1]-A[1])*s; if (!GATES.some(g => Math.hypot(g[0]-x, g[1]-z) < 4.2)) box(x, ground(x, z)-.1, z, L/k+.05, .2, .34, a, [.5, .49, .47, .9]); } });
+  // painted yellow line on the road outside
+  for (let i = 1; i < yard.line.length; i++) { const [A, B] = [yard.line[i-1], yard.line[i]], L = Math.hypot(B[0]-A[0], B[1]-A[1]), k = Math.ceil(L), ux = (B[0]-A[0])/L*.09, uz = (B[1]-A[1])/L*.09; for (let j = 0; j < k; j++) { const P = [j/k, (j+1)/k].map(s => [A[0]+(B[0]-A[0])*s, A[1]+(B[1]-A[1])*s]), y = q => ground(...q)+.05; quad([P[0][0]-uz, y(P[0]), P[0][1]+ux], [P[1][0]-uz, y(P[1]), P[1][1]+ux], [P[1][0]+uz, y(P[1]), P[1][1]-ux], [P[0][0]+uz, y(P[0]), P[0][1]-ux], [0, 1, 0], rgb(.6, .33, .03), PLAIN); } }
   // fence
   const steel = rgb(.05, .09, .06, .5), post = rgb(.12, .13, .13, .5);
   OUTLINE.forEach((A, i) => { const B = OUTLINE[(i+1)%OUTLINE.length], L = Math.hypot(B[0]-A[0], B[1]-A[1]), k = Math.max(1, Math.round(L/2.5)), a = Math.atan2(-(B[1]-A[1]), B[0]-A[0]);
@@ -23,14 +31,34 @@ export function buildStation(ground, block, material) {
       box(x-Math.cos(a)*w/2, y, z+Math.sin(a)*w/2, .06, 1.9, .06, a, post); for (const h of [.12, .55, .98, 1.41, 1.8]) box(x, y+h, z, w, .025, .025, a, steel); for (let e = 1; e < 8; e++) { const o = (e/8-.5)*w; box(x+Math.cos(a)*o, y+.12, z-Math.sin(a)*o, .014, 1.7, .014, a, steel); } block(x, z, w, .3, a); } });
   // lift gates, standing open
   for (const [i, [x, z]] of GATES.entries()) { const a = Math.atan2(12, 21), X = x-Math.cos(a)*2.6, Z = z-Math.sin(a)*2.6, y = ground(X, Z); box(X, y, Z, .34, 1.05, .34, -a, rgb(.75, .5, .03, .5)); for (let k = 0; k < 7; k++) { const T = 1.25, o = k*.6; box(X+Math.cos(a)*o*Math.cos(T), y+.95+o*Math.sin(T), Z+Math.sin(a)*o*Math.cos(T), .6, .1, .05, -a, k%2 ? rgb(.6, .03, .02, .5) : rgb(.8, .8, .8, .5), T); } block(X, Z, .5, .5, 0); }
-  // open skips in a row along the long side of the one-way road
-  const D = [-35/51, -37/51], cols = [rgb(.02, .1, .25), rgb(.03, .16, .07), rgb(.24, .25, .25), rgb(.3, .1, .03)], a = Math.atan2(-D[1], D[0]);
-  for (let k = 0; k < 6; k++) { const s = 5+k*7.4, x = -156+D[0]*s-6.4*.73, z = -204+D[1]*s+6.4*.69, y = ground(x, z)+.035, C = cols[[0, 1, 0, 2, 1, 3][k]], Cx = Math.cos(a), Sx = Math.sin(a);
-    const at = (u, v) => [x+Cx*u+Sx*v, z-Sx*u+Cx*v]; for (const v of [-1.2, 1.2]) { const [X, Z] = at(0, v); box(X, y+.18, Z, 6, 1.75, .07, a, C); for (let r = -2.6; r < 2.8; r += .65) { const [e, g] = at(r, v*1.05); box(e, y+.18, g, .09, 1.7, .09, a, C); } } for (const u of [-3, 3]) { const [X, Z] = at(u, 0); box(X, y+.18, Z, .07, 1.75, 2.4, a, C); } box(x, y+.05, z, 5.9, .2, 2.3, a, rgb(.05, .05, .05)); box(x, y+.25, z, 5.8, .35+.12*(k%3), 2.2, a, k%2 ? rgb(.09, .08, .05) : rgb(.12, .09, .06)); block(x, z, 6.4, 2.9, a); }
+  // containers
+  let seed = 7; const rnd = (a = 0, b = 1) => { seed = seed*16807%2147483647; return a+(b-a)*seed/2147483647; };
+  const COL = { rust: [.17, .07, .035], dark: [.05, .055, .06], blue: [.02, .105, .33], green: [.03, .17, .12], orange: [.62, .24, .03], red: [.3, .04, .04], grey: [.2, .21, .21] }, dim = (q, k) => rgb(...q.map(v => v*k*.62), .72);
+  const FILL = { metal: [[.3, .31, .32], [.16, .1, .07], [.45, .46, .47]], garden: [[.05, .085, .02], [.09, .07, .03], [.04, .06, .015]], soil: [[.12, .09, .06], [.2, .18, .15], [.09, .08, .07]], stone: [[.38, .36, .33], [.3, .13, .08], [.45, .43, .4]], white: [[.72, .72, .7], [.6, .62, .62], [.8, .79, .75]], glass: [[.3, .42, .4], [.42, .5, .48], [.2, .3, .3]], wood: [[.36, .24, .13], [.27, .17, .09], [.45, .34, .2]], mixed: [[.3, .28, .24], [.08, .08, .08], [.2, .13, .09]] };
+  const names = [];
+  for (const [x, z, a, L, kind, colour, fill, name] of yard.c) {
+    const y = ground(x, z)+.035, C = COL[colour], ca = Math.cos(a), sa = Math.sin(a), at = (u, v) => [x+ca*u+sa*v, z-sa*u+ca*v], bx = (u, Y, v, w, h, d, col) => { const [X, Z] = at(u, v); box(X, y+Y, Z, w, h, d, a, col); };
+    const W = 2.45, wall = dim(C, 1), rib = dim(C, .72), H = kind === 'L' ? 1.35 : kind === 'O' ? 2.2 : 2.55;
+    if (kind === 'S') { // arched shed
+      const R = 2.3, n2 = 10; for (let i = 0; i < n2; i++) { const t0 = Math.PI*i/n2, t1 = Math.PI*(i+1)/n2, f = (t, u) => { const [X, Z] = at(u, Math.cos(t)*R); return [X, y+.5+Math.sin(t)*R, Z]; }, tm = (t0+t1)/2; quad(f(t0, -L/2), f(t0, L/2), f(t1, L/2), f(t1, -L/2), [Math.cos(tm)*sa, Math.sin(tm), Math.cos(tm)*ca], dim(C, i%2 ? .95 : 1.05), PLAIN); for (const e of [-1, 1]) { const o2 = at(e*(L/2-.05), 0); quad([o2[0], y+.5, o2[1]], f(t0, e*(L/2-.05)), f(t1, e*(L/2-.05)), [o2[0], y+.5, o2[1]], [e*ca, 0, -e*sa], dim(C, .8), PLAIN); } }
+      for (const v of [-R, R]) bx(0, 0, v*.99, L, .55, .12, dim(C, .8)); for (const e of [-1, 1]) { bx(e*(L/2-.05), 0, 0, .1, .55, 2*R, dim(C, .8)); bx(e*(L/2), 0, 0, .06, 2.1, 1.7, rgb(.09, .1, .11)); }
+      block(x, z, L, 2*R, a); names.push([...at(0, R+.9), a, name]); continue; }
+    for (const v of [-.75, .75]) bx(0, .02, v, L-.3, .16, .16, rgb(.03, .03, .03)); bx(0, .16, 0, L, .1, W, rib);
+    for (const e of [-1, 1]) { bx(0, .2, e*(W/2-.04), L, H-.2, .06, wall); bx(0, H-.1, e*(W/2), L, .12, .12, rib); bx(0, .2, e*W/2, L, .12, .1, rib); for (let u = -L/2+.35; u < L/2-.2; u += .72) bx(u, .2, e*(W/2+.01), .1, H-.28, .09, rib); bx(e*(L/2-.04), .2, 0, .07, H-.2, W, wall); bx(e*(L/2-.04), H-.1, 0, .12, .12, W+.1, rib); for (const v of [-.62, 0, .62]) bx(e*(L/2), .2, v, .09, H-.28, .09, rib); for (const v of [-W/2, W/2]) bx(e*(L/2-.05), .1, v, .12, H-.05, .12, rib); }
+    if (kind === 'C') { bx(0, H, 0, L, .07, W+.06, dim(C, 1.15)); for (let u = -L/2+.4; u < L/2-.2; u += .8) bx(u, H+.07, 0, .12, .05, W, rib); for (let u = -L/4; u <= L/4+.1; u += L/2) for (const e of [-1, 1]) { bx(u, 1.3, e*(W/2+.03), .62, .4, .06, rgb(.02, .02, .02, .8)); bx(u, 1.7, e*(W/2+.07), .8, .05, .1, dim(C, 1.3)); } bx(L/2+.02, .35, -.02, .05, 1.95, .05, rgb(.4, .4, .4)); }
+    else { const F = FILL[fill], top = H*(kind === 'L' ? .62 : .7); bx(0, .25, 0, L-.2, top-.3, W-.16, dim(F[1], .7)); for (let i = 0; i < 26; i++) { const u = rnd(-L/2+.7, L/2-.7), v = rnd(-.75, .75), rise = .42*(1-(u/(L/2))**2), long = fill === 'wood' || fill === 'metal', w = long ? rnd(.7, 2) : rnd(.35, .95), h = long ? rnd(.05, .13) : rnd(.12, .4), d = long ? rnd(.08, .3) : rnd(.3, .7), [X, Z] = at(u, v); box(X, y+top-.12+rnd(0, rise), Z, Math.min(w, L/2), h, d, a+rnd(-1.4, 1.4)*(Math.abs(v) > .4 ? .25 : 1), dim(F[i%3], rnd(.75, 1.15)), long ? rnd(-.06, .16)+.001 : rnd(-.25, .25)+.001); } }
+    block(x, z, L, W, a);
+    const E = [at(L/2+.75, 0), at(-L/2-.75, 0)], c0 = [-191, -207], s = Math.hypot(E[0][0]-c0[0], E[0][1]-c0[1]) > Math.hypot(E[1][0]-c0[0], E[1][1]-c0[1]) ? 0 : 1; names.push([E[s][0]+sa*1.5, E[s][1]+ca*1.5, a+Math.PI/2, name]); }
+  for (const [X, Z] of names) box(X, ground(X, Z), Z, .07, 2.3, .07, 0, post);
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('t0', new THREE.Float32BufferAttribute(t, 2)); G.setAttribute('c0', new THREE.Float32BufferAttribute(c, 4)); G.setAttribute('m0', new THREE.BufferAttribute(new Uint8Array(m), 4, true)); G.setIndex(ix); G.computeBoundingBox(); G.computeBoundingSphere();
   const mesh = new THREE.Mesh(G, material); mesh.matrixAutoUpdate = false; mesh.userData = { c: 'o', g: 'near' };
   // sign by the entrance
   const cv = Object.assign(document.createElement('canvas'), { width: 768, height: 256 }), g = cv.getContext('2d'); g.fillStyle = '#0d5a3c'; g.fillRect(0, 0, 768, 256); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(14, 14, 740, 228); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '600 82px "Instrument Sans",system-ui,sans-serif'; g.fillText('Genbrugsstation', 384, 118); g.font = '500 60px "Instrument Sans",system-ui,sans-serif'; g.fillText('Snapindvej', 384, 198);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const sm = new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, toneMapped: false }), sign = new THREE.Group(), pl = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), sm), sx = -177.5, sz = -156.5; pl.position.y = 2.2; const bk = pl.clone(); bk.rotation.y = Math.PI; bk.position.z = -.03; pl.position.z = .03; const pm = new THREE.MeshBasicMaterial({ color: 0x555b5b }); sign.add(pl, bk); for (const u of [-1.3, 1.3]) { const q = new THREE.Mesh(new THREE.BoxGeometry(.08, 2.7, .05), pm); q.position.set(u, 1.35, 0); sign.add(q); } sign.position.set(sx, ground(sx, sz), sz); sign.rotation.y = -.55; block(sx, sz, 3, .3, -.55);
-  return { mesh, sign, night: k => { sm.color.setScalar(1-.62*k); pm.color.set(0x555b5b).multiplyScalar(1-.85*k); } };
+  // name boards by the containers, one picture for all
+  const rows = 20, bc = Object.assign(document.createElement('canvas'), { width: 1024, height: rows*72 }), b2 = bc.getContext('2d'), bp = [], bu = [], bi = []; b2.textAlign = 'center'; b2.textBaseline = 'middle';
+  names.forEach(([X, Z, a2, name], i) => { const c2 = i%2, r2 = i>>1; b2.fillStyle = '#0d5a3c'; b2.fillRect(c2*512, r2*72, 512, 72); b2.fillStyle = '#fff'; let s2 = 46; do b2.font = '600 '+s2+'px "Instrument Sans",system-ui,sans-serif'; while (b2.measureText(name).width > 484 && --s2 > 20); b2.fillText(name, c2*512+256, r2*72+38); const y = ground(X, Z)+2.25, x1 = Math.cos(a2)*1.25, z1 = -Math.sin(a2)*1.25, nx = Math.sin(a2)*.05, nz = Math.cos(a2)*.05, u0 = c2/2, v1 = 1-r2/rows, v0 = v1-1/rows;
+    for (const f of [1, -1]) { const o = bp.length/3; bp.push(X-x1*f+nx*f, y, Z-z1*f+nz*f, X+x1*f+nx*f, y, Z+z1*f+nz*f, X+x1*f+nx*f, y+.36, Z+z1*f+nz*f, X-x1*f+nx*f, y+.36, Z-z1*f+nz*f); bu.push(u0, v0, u0+.5, v0, u0+.5, v1, u0, v1); bi.push(o, o+1, o+2, o, o+2, o+3); } });
+  const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; const bm = new THREE.MeshBasicMaterial({ map: bt, toneMapped: false }), bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(bu, 2)); bg.setIndex(bi); const boards = new THREE.Mesh(bg, bm);
+  return { mesh, sign, boards, night: k => { sm.color.setScalar(1-.62*k); bm.color.setScalar(1-.6*k); pm.color.set(0x555b5b).multiplyScalar(1-.85*k); } };
 }

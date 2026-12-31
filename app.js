@@ -1,14 +1,16 @@
 import * as THREE from './three.module.min.js';
 import { MeshoptDecoder } from './meshopt_decoder.mjs';
 import * as S from './shaders.js';
-import { buildStation, ENTRY, inside } from './station.js';
+import { buildStation, ENTRY, inside, OUTLINE } from './station.js';
 import { makeGrid, field, route } from './nav.js';
+import { plantWest } from './west.js';
+import { BINS, NAMES, STATION, find, answer } from './sort.js';
 const $ = id => document.getElementById(id), D2R = Math.PI/180, clamp = THREE.MathUtils.clamp, q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
 const Q = phone ? { tex: .5, near: 2048, far: 2048, lod: 22, plants: 170, things: 45, grass: 6, dpr: 1.5 } : { tex: 1, near: 4096, far: 4096, lod: 48, plants: 420, things: 110, grass: 14, dpr: 2 };
 
 // ---------- fetching, with real progress ----------
-const SIZE = { 'model.json': 728e3, 'near.bin': 11e6, 'town.bin': 5.9e6, 'near1.webp': 926e3, 'near2.webp': 1.8e6, 'far.webp': 732e3, 'leaves.webp': 182e3, 'ground.png': 203e3, 'ground2.png': 114e3, 'paths.json': 20e3, 'lamps.png': 150e3 };
+const SIZE = { 'model.json': 728e3, 'near.bin': 11e6, 'town.bin': 5.9e6, 'near1.webp': 926e3, 'near2.webp': 1.8e6, 'far.webp': 732e3, 'leaves.webp': 182e3, 'ground.png': 203e3, 'ground2.png': 127e3, 'paths.json': 24e3, 'yard.json': 2e3, 'lamps.png': 150e3 };
 const total = Object.values(SIZE).reduce((a, b) => a+b); let got = 0;
 const step = (t, p) => { $('step').textContent = t; if (p != null) $('bar').style.width = (p*100).toFixed(1)+'%'; };
 async function get(n) {
@@ -25,9 +27,11 @@ try { R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'h
 catch (e) { step('Din browser kan ikke vise 3D. Prøv Chrome, Edge eller Safari i nyeste version.'); throw e; }
 R.toneMapping = THREE.AgXToneMapping; R.shadowMap.enabled = false; R.info.autoReset = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, .08, 6000); cam.rotation.order = 'YXZ';
-const U = {}; for (const [k, v] of Object.entries({ uSun: new THREE.Vector3(0, 1, 0), uSunCol: new THREE.Vector3(), uZen: new THREE.Vector3(), uHor: new THREE.Vector3(), uDusk: new THREE.Vector3(), uCam: new THREE.Vector3(), uNight: 0, uTime: 0, uClip: -999, uFog: .00042, uSky: null, uShN: null, uShF: null, uMN: new THREE.Matrix4(), uMF: new THREE.Matrix4(), uLamp: null, uNear: null, uFar: null, uLeaf: null, uGround: null, uMirror: null, uMirM: new THREE.Matrix4(), uHasMir: 0, uStep: .085, uReach: Q.grass })) U[k] = { value: v };
+const U = {}; for (const [k, v] of Object.entries({ uSun: new THREE.Vector3(0, 1, 0), uSunCol: new THREE.Vector3(), uZen: new THREE.Vector3(), uHor: new THREE.Vector3(), uDusk: new THREE.Vector3(), uCam: new THREE.Vector3(), uNight: 0, uTime: 0, uClip: -999, uFog: .00042, uSky: null, uShN: null, uShF: null, uMN: new THREE.Matrix4(), uMF: new THREE.Matrix4(), uLamp: null, uLamp2: null, uGround2: null, uNear: null, uFar: null, uLeaf: null, uGround: null, uMirror: null, uMirM: new THREE.Matrix4(), uHasMir: 0, uStep: .085, uReach: Q.grass })) U[k] = { value: v };
 const mk = (v, f, d = {}, o = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: U, defines: d, side: THREE.DoubleSide, ...o });
 const MAT = { o: mk(S.solidV, S.solidF), l: mk(S.solidV, S.solidF, { LEAF: 1 }, { alphaToCoverage: true }), g: mk(S.solidV, S.solidF, { GLASS: 1 }, { transparent: true, depthWrite: false }), w: mk(S.solidV, S.waterF) };
+// t: the town. h: brick on the old houses west of the square, which are in the same mesh as street furniture. y: the recycling yard, ground only
+const townMat = (k = 't') => MAT[k] ||= mk(S.solidV, S.solidF, Object.fromEntries([['TOWN', 1], ['WALLS', k === 'y' ? 'false' : 'true'], ['HERE', k === 'h' ? '(wp.x<-42.&&wp.z>212.&&alb.r>alb.g*1.6)' : 'true'], ...[['LAWN', 'lawn'], ['GRAVEL', 'gravel_path'], ['WHITE', 'brick_white'], ['ORANGE', 'brick_orange']].map(([k, n]) => [k, M.hi.indexOf(n)+'.'])]));
 const DEP = { o: mk(S.solidV, S.solidF, { DEPTH: 1 }), l: mk(S.solidV, S.solidF, { LEAF: 1, DEPTH: 1 }) };
 
 // ---------- picture layers ----------
@@ -166,7 +170,7 @@ const YEL = new THREE.MeshBasicMaterial({ color: 0xffb71f, toneMapped: false, si
 const arrows = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.42, .42, 0, .12, .42, 0, .4, 0, 0, -.14, -.42, 0, .4, -.42, 0, .12], 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]); const m = new THREE.InstancedMesh(g, YEL, 160); m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
 const pin = (() => { const c = Object.assign(document.createElement('canvas'), { width: 128, height: 160 }), g = c.getContext('2d'); g.fillStyle = '#ffb71f'; g.strokeStyle = '#1c1606'; g.lineWidth = 7; g.beginPath(); g.moveTo(64, 154); g.bezierCurveTo(20, 96, 8, 84, 8, 60); g.arc(64, 60, 56, Math.PI, 0); g.bezierCurveTo(120, 84, 108, 96, 64, 154); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1c1606'; g.beginPath(); g.arc(64, 60, 20, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, toneMapped: false })); s.center.set(.5, 0); s.renderOrder = 9; s.visible = false; scene.add(s); return s; })();
 function goals(k) { if (k === 'yard') return [ENTRY]; const o = []; for (const [n, l] of Object.entries(M.lib)) if (/^Container_(Own_|Rest|Paper|Plastic)/.test(n)) for (let i = 0; i < l.i.length; i += 10) o.push([l.i[i], l.i[i+2]]); return o; }
-function setAim(k) { aim = aim === k ? null : k; setAuto(false); way = null; wayAt.set(1e9, 0, 0); for (const [n, a] of Object.entries(AIM)) $(a.id).setAttribute('aria-pressed', n === aim); arrows.visible = pin.visible = false; $('nway').hidden = !aim; $('nav').classList.toggle('tour', !!aim); if (aim) { openNav(false); $('nname').textContent = AIM[aim].name; } $('mapl').setAttribute('points', ''); $('mapg').setAttribute('visibility', 'hidden'); if (aim) { const a = AIM[aim]; a.goals ||= goals(aim); a.field ||= field(a.goals); findWay(); if (way && way.length >= a.near) showWay(); } }
+function setAim(k) { aim = aim === k ? null : k; arrived = null; $('sort').hidden = true; setAuto(false); way = null; wayAt.set(1e9, 0, 0); for (const [n, a] of Object.entries(AIM)) $(a.id).setAttribute('aria-pressed', n === aim); arrows.visible = pin.visible = false; $('nway').hidden = !aim; $('nav').classList.toggle('tour', !!aim); if (aim) { openNav(false); $('nname').textContent = AIM[aim].name; } $('mapl').setAttribute('points', ''); $('mapg').setAttribute('visibility', 'hidden'); if (aim) { const a = AIM[aim]; a.goals ||= goals(aim); a.field ||= field(a.goals); findWay(); if (way && way.length >= a.near) showWay(); } }
 // a chosen route is first shown on the big map, long enough to read it, and then the walk begins. A tap on the map starts at once, walking oneself calls it off.
 let showing = 0;
 function showWay() {
@@ -179,7 +183,7 @@ const mapLine = L => $('mapl').setAttribute('points', L.map(p => p[0].toFixed(1)
 function setAuto(v) { if (!v && showing) endShow(false); if (auto === v) return; auto = v; $('nauto').textContent = v ? 'Stop' : 'Gå derhen'; if (!v) goal = null; }
 function findWay() {
   const a = AIM[aim]; way = route(a.field, pos.x, pos.z); wayAt.copy(pos); if (!way) { $('ntext').textContent = 'Der er ingen vej herfra. Gå lidt tættere på en sti.'; arrows.visible = pin.visible = false; $('nauto').hidden = true; return; }
-  const L = way.line, there = way.length < a.near, g = a.goals[way.goal]; if (there) setAuto(false); $('nauto').hidden = there;
+  const L = way.line, there = way.length < a.near, g = a.goals[way.goal]; if (there) setAuto(false); $('nauto').hidden = there; if (there && arrived !== aim) { arrived = aim; openSort(aim); } else if (way.length > a.near+12) arrived = null;
   $('ntext').textContent = there ? 'Du er fremme.'+(aim === 'yard' ? ' Tjek åbningstiden på odenserenovation.dk.' : '') : (way.length < 1000 ? Math.round(way.length/5)*5+' m' : (way.length/1000).toFixed(1).replace('.', ',')+' km')+', ca. '+Math.max(1, Math.round(way.length/80))+' min. til fods';
   // arrows sit at fixed distances from the goal, so they stay still while you walk
   let n = 0, rest = way.length; const e = new THREE.Euler(), o = _m; for (let i = 1; i < L.length && n < 160; i++) { const A = L[i-1], B = L[i], d = Math.hypot(B[0]-A[0], B[1]-A[1]); for (let r = Math.floor(rest/1.5)*1.5; r > rest-d && n < 160; r -= 1.5) { const s = (rest-r)/d; if (way.length-r < 1.2 || r < .8) continue; const x = A[0]+(B[0]-A[0])*s, z = A[1]+(B[1]-A[1])*s, dx = (B[0]-A[0])/d, dz = (B[1]-A[1])/d, y = Math.max(ground(x, z), ground(x+dx*.4, z+dz*.4), ground(x-dx*.4, z-dz*.4))+.07; o.compose(_p.set(x, y, z), _q.setFromEuler(e.set(0, Math.atan2(-dx, -dz), 0)), _s.set(1, 1, 1)); arrows.setMatrixAt(n++, o); } rest -= d; }
@@ -202,19 +206,30 @@ $('nopen').onclick = () => openNav(!$('nav').classList.contains('open')); $('nen
 // phone: the places move from the bottom bar into the list under "Find vej", and a chosen route shows only its own information
 const small = matchMedia('(max-width:720px),(max-height:560px),(pointer:coarse)'), layout = () => { document.documentElement.classList.toggle('m', small.matches); if (small.matches) $('nplaces').append($('places')); else $('dock').prepend($('places')); openNav(false); }; small.addEventListener('change', layout); layout();
 // phone: no pull to refresh, page bounce, pinch zoom or swipe back that starts on the picture or the joystick. The list and the time slider still move.
-document.addEventListener('touchmove', e => { if (small.matches && e.cancelable && !e.target.closest?.('#nlist, input, #src')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (small.matches && e.cancelable && !e.target.closest?.('#nlist, input, #src, #sort')) e.preventDefault(); }, { passive: false });
 for (const el of [pad, canvas]) el.addEventListener('touchstart', e => { if (small.matches && e.cancelable) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
 
 // ---------- start where the person stands. The position stays in the browser ----------
 const canPlace = 'geolocation' in navigator && window.top === window.self && isSecureContext; $('nhere').hidden = !canPlace;
-const say = t => { $('say').textContent = t; $('say').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('say').hidden = true, 7000); };
+const say = (t, ms = 7000) => { $('say').textContent = t; $('say').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('say').hidden = true, ms); };
 function toModel(lon, lat) { const a = (lon-10.35819809966586)*1e4, b = (lat-55.396776039565765)*1e4; return [a*6.3161616305+b*.8367266889, -(-a*.4761600582+b*11.0982291734)]; }
-function here() { say('Finder din placering'); navigator.geolocation.getCurrentPosition(p => { const [x, z] = toModel(p.coords.longitude, p.coords.latitude), [X, Z] = near(x, z), a = Math.round(p.coords.accuracy);
-    if (!free(X, Z)) { const d = Math.hypot(x-50, z-80); return say('Du er ikke i Gartnerbyen lige nu, men ca. '+(d < 1000 ? Math.round(d/50)*50+' m' : (d/1000).toFixed(d < 1e4 ? 1 : 0).replace('.', ',')+' km')+' væk.'); }
+// first: asked for when the page opens. Someone who is somewhere else then starts in the park.
+function here(first = false) { say('Finder din placering'); navigator.geolocation.getCurrentPosition(p => { const [x, z] = toModel(p.coords.longitude, p.coords.latitude), [X, Z] = near(x, z), a = Math.round(p.coords.accuracy);
+    if (!free(X, Z)) { const d = Math.hypot(x-50, z-80); const far = 'ca. '+(d < 1000 ? Math.round(d/50)*50+' m' : (d/1000).toFixed(d < 1e4 ? 1 : 0).replace('.', ',')+' km')+' væk'; if (first === true) { setAuto(false); go(PLACES.find(p => p[0] === 'park')); lastA = [9, 9]; if (aim) findWay(); return say('Du er uden for Gartnerbyen, '+far+'. Derfor starter du i Parken.', 11000); } return say('Du er ikke i Gartnerbyen lige nu, men '+far+'.'); }
     if (fly) setFly(false); setAuto(false); goal = null; vel.set(0, 0); pos.set(X, ground(X, Z)+eye, Z); lastA = [9, 9]; if (aim) findWay(); say('Du står her nu, med op til '+a+' m usikkerhed.'); },
   e => say(e.code === 1 ? 'Du har ikke givet lov til at bruge din placering. Det kan ændres i browserens indstillinger.' : 'Din placering kunne ikke findes. Prøv igen udendørs.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }
-$('nhere').onclick = here; $('askyes').onclick = () => { $('ask').hidden = true; here(); }; $('askno').onclick = () => { $('ask').hidden = true; };
-async function askPlace() { if (!canPlace || !matchMedia('(pointer:coarse)').matches || location.hash) return; let st = 'prompt'; try { st = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {} if (st === 'granted') here(); else if (st === 'prompt') { $('ask').hidden = false; $('hint').hidden = true; } }
+$('nhere').onclick = () => here(); $('askyes').onclick = () => { $('ask').hidden = true; here(true); }; $('askno').onclick = () => { $('ask').hidden = true; };
+// ---------- help with sorting, opens by itself on arrival ----------
+let arrived = null;
+function openSort(k) { if (locked) document.exitPointerLock(); openNav(false); const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }, yard = k === 'yard', L = $('sortb'); L.textContent = ''; $('sortq').value = ''; $('sorta').textContent = '';
+  if (yard) { L.append(el('b', '', 'Containere på Snapindvej')); const u = el('ul'); for (const n of STATION) u.append(el('li', '', n)); L.append(u); }
+  else for (const [id, c, yes, no] of BINS) { const d = el('div', 'bin'); d.style.setProperty('--c', c); d.append(el('b', '', NAMES[id]), el('span', '', yes), el('i', '', 'Nej tak: '+no+'.')); L.append(d); }
+  $('sorts').innerHTML = (yard ? 'Skiltene i modellen viser ikke, hvor containerne står i virkeligheden. Spørg genbrugsvejlederen, hvis du er i tvivl. ' : 'Se altid på mærkaten på containeren. ')+'Kilde: <a href="https://www.odenserenovation.dk/sorteringsguide/" target="_blank" rel="noopener">Odense Renovations sorteringsguide</a>.'; $('sort').hidden = false; $('sort').scrollTop = 0; }
+const closeSort = () => { $('sort').hidden = true; $('sortq').blur(); };
+$('sortx').onclick = closeSort; $('nsort').onclick = e => { e.currentTarget.blur(); openSort(aim === 'yard' ? 'yard' : 'waste'); };
+$('sortq').oninput = e => { const r = find(e.target.value), A = $('sorta'); A.textContent = ''; for (const x of r) { const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = x[0]; s.textContent = [answer(x), x[3]].filter(Boolean).join('. '); p.append(b, s); A.append(p); } if (!r.length && e.target.value.trim().length > 1) { const p = document.createElement('p'); p.textContent = 'Den kender jeg ikke. Prøv et andet ord, eller se i sorteringsguiden nederst.'; A.append(p); } };
+$('sort').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSort(); });
+async function askPlace() { if (!canPlace || !matchMedia('(pointer:coarse)').matches || location.hash) return; let st = 'prompt'; try { st = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {} if (st === 'granted') here(true); else if (st === 'prompt') { $('ask').hidden = false; $('hint').hidden = true; } }
 // ---------- lake mirror ----------
 let mir, wl = -.42; const mc = new THREE.PerspectiveCamera(), refl = new THREE.Matrix4();
 function mirror(w, h) {
@@ -237,18 +252,23 @@ function loop(t) {
   guide(t); const px = (pos.x-MO[0])/MX*100, py = (pos.z-MO[1])/MZ*100; $('me').style.cssText = `left:${px}%;top:${py}%;transform:translate(-50%,-50%) rotate(${-yaw}rad)`;
 }
 const rest = () => new Promise(r => setTimeout(r, 0));
+// light from the lamps in the west, drawn from above, 2 points per metre
+function lampMap(L) { const c = new OffscreenCanvas(360, 610), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 360, 610); x.globalCompositeOperation = 'lighter'; for (const [X, Z, r] of L) { const u = (X+310)*2, v = (Z+265)*2, w = r*2, g = x.createRadialGradient(u, v, 0, u, v, w); g.addColorStop(0, 'rgb(190,190,190)'); g.addColorStop(.3, 'rgb(120,120,120)'); g.addColorStop(.65, 'rgb(40,40,40)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(u-w, v-w, 2*w, 2*w); }
+  const t = new THREE.DataTexture(new Uint8Array(x.getImageData(0, 0, 360, 610).data.buffer), 360, 610); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+// the map data has old buildings in the recycling yard that the aerial photo does not show
+function clearYard(g) { const p = g.attributes.position, I = g.index.array, o = []; for (let i = 0; i < I.length; i += 3) { let all = true, high = false; for (let k = 0; k < 3; k++) { const v = I[i+k], x = p.getX(v), z = p.getZ(v); if (!inside(x, z, OUTLINE)) { all = false; break; } if (p.getY(v) > ground(x, z)+.3) high = true; } if (!(all && high)) o.push(I[i], I[i+1], I[i+2]); } g.setIndex(new THREE.BufferAttribute(new I.constructor(o), 1)); }
 async function start() {
   const names = Object.keys(SIZE), F = Object.fromEntries(await Promise.all(names.map(async n => [n, await get(n)]))); await MeshoptDecoder.ready;
   step('Bygger husene', .87); await rest(); M = JSON.parse(new TextDecoder().decode(F['model.json'])); BUF = { near: F['near.bin'], town: F['town.bin'] };
   const [a, b, c, l, g, la, g2] = await Promise.all([bitmap(F['near1.webp'], 'image/webp'), bitmap(F['near2.webp'], 'image/webp'), bitmap(F['far.webp'], 'image/webp'), bitmap(F['leaves.webp'], 'image/webp'), bitmap(F['ground.png'], 'image/png'), bitmap(F['lamps.png'], 'image/png'), bitmap(F['ground2.png'], 'image/png')]);
   U.uNear.value = layers([a, b], 1024, 4, M.hi.length, Q.tex); await rest(); U.uFar.value = layers([c], 512, 8, M.lo.length, Q.tex); U.uLeaf.value = layers([l], 512, 4, M.leaf.length, Q.tex); step('Bygger husene', .91); await rest();
   const x = new OffscreenCanvas(GX, GZ).getContext('2d', { willReadFrequently: true }); x.drawImage(g, 0, 0); G = x.getImageData(0, 0, GX, GZ).data; const x2 = new OffscreenCanvas(720, 1220).getContext('2d', { willReadFrequently: true }); x2.drawImage(g2, 0, 0); G2 = x2.getImageData(0, 0, 720, 1220).data;
-  const gt = new THREE.DataTexture(new Uint8Array(G.buffer), GX, GZ); gt.minFilter = gt.magFilter = THREE.NearestFilter; gt.needsUpdate = true; U.uGround.value = gt;
+  const gt = new THREE.DataTexture(new Uint8Array(G.buffer), GX, GZ); gt.minFilter = gt.magFilter = THREE.NearestFilter; gt.needsUpdate = true; U.uGround.value = gt; const gt2 = new THREE.DataTexture(new Uint8Array(G2.buffer), 720, 1220); gt2.minFilter = gt2.magFilter = THREE.NearestFilter; gt2.needsUpdate = true; U.uGround2.value = gt2;
   const lt = new THREE.Texture(la); lt.flipY = false; lt.colorSpace = THREE.NoColorSpace; lt.generateMipmaps = false; lt.minFilter = THREE.LinearFilter; lt.needsUpdate = true; U.uLamp.value = lt;
   const [nx, ny, nz] = M.sky.n, sk = new Uint8Array(nx*ny*nz*4); MeshoptDecoder.decodeVertexBuffer(sk, nx*ny*nz, 4, BUF.near.subarray(M.sky.at[0], M.sky.at[0]+M.sky.at[1])); const zz = new Uint8Array(sk.length); for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) zz.set(sk.subarray((y*nz+z)*nx*4, (y*nz+z+1)*nx*4), (z*ny+y)*nx*4);
   const t3 = new THREE.Data3DTexture(zz, nx, ny, nz); t3.format = THREE.RGBAFormat; t3.minFilter = t3.magFilter = THREE.LinearFilter; t3.unpackAlignment = 1; t3.needsUpdate = true; U.uSky.value = t3;
-  let k = 0; for (const s of M.static) { const m = new THREE.Mesh(geo(s, s.g, s.a, s.b), MAT[s.c]); m.matrixAutoUpdate = false; m.userData = { c: s.c, g: s.g }; if (s.c === 'g') m.renderOrder = 3; main.add(m); statics.push(m); if (s.c === 'w') { water.push(m); } if (++k%60 === 0) await rest(); }
-  step('Planter træerne', .95); await rest(); for (const [n, v] of Object.entries(M.lib)) buildLib(n, v); BUF = {}; station = buildStation(ground, block, MAT.o); main.add(station.mesh); statics.push(station.mesh); scene.add(station.sign); makeGrid(free, ground, slowGround, inside, JSON.parse(new TextDecoder().decode(F['paths.json']))); buildDepth(); buildGrass();
+  let k = 0; for (const s of M.static) { const m = new THREE.Mesh(geo(s, s.g, s.a, s.b), s.g === 'town' && s.c === 'o' ? townMat() : /^street-[12]_1$/.test(s.n) && s.c === 'o' ? townMat('h') : MAT[s.c]); if (s.g === 'town' && s.c === 'o' && s.a[0] < -150 && s.b[0] > -236 && s.a[2] < -160 && s.b[2] > -249) clearYard(m.geometry); m.matrixAutoUpdate = false; m.userData = { c: s.c, g: s.g }; if (s.c === 'g') m.renderOrder = 3; main.add(m); statics.push(m); if (s.c === 'w') { water.push(m); } if (++k%60 === 0) await rest(); }
+  step('Planter træerne', .95); await rest(); const J = n => JSON.parse(new TextDecoder().decode(F[n])), yard = J('yard.json'), paths = J('paths.json'), west = plantWest(M.lib, ground, (x, z) => { const k = cell2(x, z); return k >= 0 && (G2[k+2]&4) > 0; }, free, block, paths, yard); U.uLamp2.value = lampMap(west.lamps); for (const [n, v] of Object.entries(M.lib)) buildLib(n, v); BUF = {}; station = buildStation(ground, block, townMat('y'), yard); scene.add(station.boards); main.add(station.mesh); statics.push(station.mesh); scene.add(station.sign); makeGrid(free, ground, slowGround, inside, paths); buildDepth(); buildGrass();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), mk(S.skyV, S.skyF, {}, { depthWrite: false })); sky.frustumCulled = false; sky.renderOrder = 1; scene.add(sky); U.uShN.value = shN.depthTexture; U.uShF.value = shF.depthTexture;
   setHour(hour); const h = PLACES.find(p => '#'+p[0] === location.hash) || PLACES[0]; go(h); step('Tænder solen', .98); await rest(); draw(); $('load').classList.add('done'); askPlace(); setTimeout(() => $('load')?.remove(), 700); document.body.classList.add('ready');
   window.__t = { setAim, findWay, here, toModel, setAuto, get way() { return way; }, get aim() { return aim; }, get auto() { return auto; }, SUN, get hour() { return hour; }, THREE, R, U, cam, pos, scene, draw, setHour, go, PLACES, setFly, walk, free, ground, keys, main, libs, statics, look: (y, p) => { yaw = y; pitch = p; lastA = [9, 9]; cam.position.copy(pos); cam.rotation.set(pitch, yaw, 0); }, get scale() { return scale; }, set scale(v) { scale = v; } }; if (!q.has('still')) requestAnimationFrame(loop);
