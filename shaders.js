@@ -2,7 +2,7 @@
 export const common = /* glsl */`
 precision highp float; precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
 uniform vec3 uSun, uSunCol, uZen, uHor, uCam, uDusk; uniform float uNight, uTime, uClip, uFog;
-uniform sampler3D uSky; uniform sampler2DShadow uShN, uShF; uniform mat4 uMN, uMF; uniform sampler2D uLamp, uLamp2;
+uniform vec3 uFire, uFireP; uniform sampler3D uSky; uniform sampler2DShadow uShN, uShF; uniform mat4 uMN, uMF; uniform sampler2D uLamp, uLamp2;
 vec3 look(vec3 c){ c=pow(max(c,0.),vec3(1.22))*1.12; float l=dot(c,vec3(.2126,.7152,.0722)); return clamp(mix(vec3(l),c,1.22),0.,1.); }
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
@@ -21,7 +21,7 @@ vec3 lit(vec3 alb, vec3 p, vec3 n, float sh, float wrap){
   float nl=dot(n,uSun); float d=mix(max(nl,0.),max(nl*.5+.5,0.)*.8,wrap); vec4 g=skyGrid(p+n*1.3);
   float vis=clamp(g.x+dot(g.yzw,n),0.,1.); vec3 amb=mix(uHor,uZen,.45)*vis*1.05;
   vec3 bounce=(uSunCol*max(uSun.y,0.)*.16+uHor*.12)*(1.-vis)*(.35+.65*g.x*2.);
-  return alb*(uSunCol*d*sh+amb+bounce+uNight*lampAt(p,n)); }
+  return alb*(uSunCol*d*sh+amb+bounce+uNight*lampAt(p,n)+uFire*vis*max(dot(n,normalize(uFireP-p))*.75+.25,0.)); }
 vec3 fogged(vec3 c, vec3 p){ vec3 d=p-uCam; float l=length(d); float f=1.-exp(-l*uFog); return mix(c,skyCol(normalize(vec3(d.x,max(d.y,.0),d.z)))*.96,f*f*.55+f*.45); }
 `;
 const vHead = /* glsl */`
