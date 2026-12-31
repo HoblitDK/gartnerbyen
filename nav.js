@@ -1,0 +1,32 @@
+// Finds the way on foot. One map with half-metre squares; the distance to the goal is worked out once for every square,
+// so "the nearest container" and "the way from here" are both read straight from it.
+const X0 = -310, Z0 = -265, NX = 1320, NZ = 1110, S = .5;
+// closed or private yard of Odense Renovation: only used when there is no other way
+const PRIVATE = [[-150, 28], [-222, 128], [-205, 157], [-178, 146], [-135, 159], [-85, 125], [-80, 62], [-100, 45]].map(([x, y]) => [x, -y]);
+let cost, H, open;
+// paths: the mapped roads and footpaths as flat lists x, z, x, z ... They are the cheapest to walk on, then other paving, then grass.
+export function makeGrid(free, ground, slow, inside, paths) {
+  cost = new Uint8Array(NX*NZ); H = new Float32Array(NX*NZ); open = free; const road = new Uint8Array(NX*NZ);
+  for (const P of paths) for (let i = 2; i < P.length; i += 2) { const dx = P[i]-P[i-2], dz = P[i+1]-P[i-1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz)/.7)); for (let s = 0; s <= n; s++) { const I = Math.floor((P[i-2]+dx*s/n-X0)/S), J = Math.floor((P[i-1]+dz*s/n-Z0)/S); for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (a*a+b*b < 18 && I+a >= 0 && I+a < NX && J+b >= 0 && J+b < NZ) road[(J+b)*NX+I+a] = 1; } }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0+i*S, z = Z0+j*S; if (!(free(x+.12, z+.12) && free(x+.38, z+.12) && free(x+.12, z+.38) && free(x+.38, z+.38))) continue; const k = j*NX+i, s = slow(x+.25, z+.25); H[k] = ground(x+.25, z+.25); cost[k] = road[k] ? 2 : [3, 5, 14][s]; if (x < -78 && z < -26 && z > -160 && inside(x, z, PRIVATE)) cost[k] = 16; }
+  const c = cost.slice(); for (let j = 1; j < NZ-1; j++) for (let i = 1; i < NX-1; i++) { const k = j*NX+i; if (c[k] && !(c[k-1] && c[k+1] && c[k-NX] && c[k+NX])) cost[k] = c[k]+2; }
+}
+const line = (x, z, X, Z) => { const n = Math.ceil(Math.hypot(X-x, Z-z)/.1); for (let i = 1; i <= n; i++) if (!open(x+(X-x)*i/n, z+(Z-z)*i/n)) return false; return true; };
+const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], W = [5, 5, 5, 5, 7, 7, 7, 7];
+const at = (x, z) => { const i = Math.floor((x-X0)/S), j = Math.floor((z-Z0)/S); return i < 1 || j < 1 || i >= NX-1 || j >= NZ-1 ? -1 : j*NX+i; };
+const close = (x, z, r, ok) => { let b = -1, bd = 1e9; const R = Math.ceil(r/S), c = at(x, z); if (c < 0) return -1; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const k = c+j*NX+i, d = i*i+j*j; if (k >= 0 && k < cost.length && d < bd && d <= R*R && ok(k)) { b = k; bd = d; } } return b; };
+// goals: [[x, z], ...]. Gives back the field for route().
+export function field(goals) {
+  const D = new Int32Array(NX*NZ).fill(-1), G = new Uint8Array(NX*NZ), B = Array.from({ length: 128 }, () => []); let left = 0;
+  goals.forEach((g, n) => { const k = close(g[0], g[1], 3, k => cost[k] > 0); if (k >= 0) { D[k] = 0; G[k] = n+1; B[0].push(k); left++; } });
+  for (let d = 0; left > 0; d++) { const q = B[d&127]; if (!q.length) continue; B[d&127] = []; for (const k of q) { left--; if (D[k] !== d) continue; for (let e = 0; e < 8; e++) { const m = k+DI[e]+DJ[e]*NX, c = cost[m]; if (!c || Math.abs(H[m]-H[k]) > .4) continue; if (e > 3 && !(cost[k+DI[e]] && cost[k+DJ[e]*NX])) continue; const nd = d+W[e]*Math.max(c, cost[k]); if (D[m] < 0 || nd < D[m]) { const i = m%NX; if (i < 1 || i >= NX-1 || m < NX || m >= NX*(NZ-1)) continue; D[m] = nd; G[m] = G[k]; B[nd&127].push(m); left++; } } } }
+  return { D, G };
+}
+export function route(F, x, z) {
+  let k = close(x, z, 4, k => F.D[k] >= 0 && line(x, z, X0+(k%NX+.5)*S, Z0+(Math.floor(k/NX)+.5)*S)); if (k < 0) k = close(x, z, 6, k => F.D[k] >= 0); if (k < 0) return null; const goal = F.G[k]-1, P = [[x, z]];
+  for (let n = 0; n < 6000 && F.D[k] > 0; n++) { let b = -1, bd = F.D[k]; for (let e = 0; e < 8; e++) { const m = k+DI[e]+DJ[e]*NX; if (F.D[m] < 0 || F.D[m] >= bd || Math.abs(H[m]-H[k]) > .4 || (e > 3 && !(cost[k+DI[e]] && cost[k+DJ[e]*NX]))) continue; b = m; bd = F.D[m]; } if (b < 0) break; k = b; P.push([X0+(k%NX+.5)*S, Z0+(Math.floor(k/NX)+.5)*S]); }
+  // pull the staircase line straight where one can walk straight, without taking a dearer way
+  const see = (a, b) => { const L = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.ceil(L/.25), top = Math.max(cost[at(...a)] || 1, cost[at(...b)] || 1); let h = null; for (let i = 0; i <= n; i++) { const c = at(a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n); if (c < 0 || !cost[c] || cost[c] > top || (h != null && Math.abs(H[c]-h) > .4)) return false; h = H[c]; } return true; };
+  const Q = [P[0]]; for (let i = 0; i < P.length-1;) { let j = Math.min(P.length-1, i+40); while (j > i+1 && !see(P[i], P[j])) j--; Q.push(P[j]); i = j; }
+  let L = 0; for (let i = 1; i < Q.length; i++) L += Math.hypot(Q[i][0]-Q[i-1][0], Q[i][1]-Q[i-1][1]); return { goal, line: Q, length: L };
+}

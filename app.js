@@ -1,12 +1,14 @@
 import * as THREE from './three.module.min.js';
 import { MeshoptDecoder } from './meshopt_decoder.mjs';
 import * as S from './shaders.js';
+import { buildStation, ENTRY, inside } from './station.js';
+import { makeGrid, field, route } from './nav.js';
 const $ = id => document.getElementById(id), D2R = Math.PI/180, clamp = THREE.MathUtils.clamp, q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
 const Q = phone ? { tex: .5, near: 2048, far: 2048, lod: 22, plants: 170, things: 45, grass: 6, dpr: 1.5 } : { tex: 1, near: 4096, far: 4096, lod: 48, plants: 420, things: 110, grass: 14, dpr: 2 };
 
 // ---------- fetching, with real progress ----------
-const SIZE = { 'model.json': 728e3, 'near.bin': 11e6, 'town.bin': 5.9e6, 'near1.webp': 926e3, 'near2.webp': 1.8e6, 'far.webp': 732e3, 'leaves.webp': 182e3, 'ground.png': 203e3, 'lamps.png': 150e3 };
+const SIZE = { 'model.json': 728e3, 'near.bin': 11e6, 'town.bin': 5.9e6, 'near1.webp': 926e3, 'near2.webp': 1.8e6, 'far.webp': 732e3, 'leaves.webp': 182e3, 'ground.png': 203e3, 'ground2.png': 114e3, 'paths.json': 20e3, 'lamps.png': 150e3 };
 const total = Object.values(SIZE).reduce((a, b) => a+b); let got = 0;
 const step = (t, p) => { $('step').textContent = t; if (p != null) $('bar').style.width = (p*100).toFixed(1)+'%'; };
 async function get(n) {
@@ -66,6 +68,7 @@ function chooseMain(force) {
   for (const l of libs) { const far = l.size > 2.2 ? (l.plant ? 1600 : Q.plants) : l.plant ? 40+l.size*150 : Q.things*(.5+l.size); const near2 = l.plant ? lod*(.35+Math.min(l.size, 4)*.25) : lod*.6;
     choose(l.sets, l, (x, y, z, r) => { const d = Math.hypot(x-cx, y-cy, z-cz); if (d-r > far+up) return -1; sph.center.set(x, y, z); sph.radius = r; if (d > r+4 && !fr.intersectsSphere(sph)) return -1; return d-r*.6 < near2 ? 0 : 1; }); }
 }
+let station = null;
 // ---------- sun shadows ----------
 function target(n) { const t = new THREE.WebGLRenderTarget(n, n, { colorBuffer: true, generateMipmaps: false }); t.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; return t; }
 const shN = target(Q.near), shF = target(Q.far), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500), depthScene = new THREE.Scene(), dg = new THREE.Group(); depthScene.add(dg);
@@ -80,34 +83,45 @@ function shadow(t, c, half, mat, near) {
   for (const l of libs) choose(l.dep, l, (x, y, z, r) => { if (!near && r < .5) return -1; if (!near && (x < -300 || x > 420 || z < -190 || z > 360)) return -1; const h = (c.y-y)/sy, X = x+sx*h-c.x, Z = z+sz*h-c.z; if (Math.hypot(X, Z)-r*2 > reach) return -1; return near && Math.hypot(x-c.x, z-c.z) < Q.lod*1.2 && l.size < 9 ? 0 : 1; });
   const old = R.getRenderTarget(); R.setRenderTarget(t); R.clear(); R.render(depthScene, oc); R.setRenderTarget(old);
 }
-let shFdirty = true;
+let shFdirty = true, shReady = false; // both maps are drawn once even at night: an empty shadow map stops every surface from being drawn
 function shadows() {
-  if (U.uSun.value.y < -.02) return;
+  if (U.uSun.value.y < -.02 && shReady) return; shReady = true;
   if (shFdirty) { shadow(shF, new THREE.Vector3(55, 0, 80), 330, U.uMF.value, false); shC.set(1e9, 0, 0); shFdirty = false; }
   const fx = cam.position.x-Math.sin(yaw)*22, fz = cam.position.z-Math.cos(yaw)*22; if (Math.hypot(fx-shC.x, fz-shC.z) > 16) { shC.set(fx, 0, fz); shadow(shN, shC, 62, U.uMN.value, true); }
 }
-// ---------- time of day: sun over Odense on a day in early June ----------
-let hour = 15.5;
+// ---------- time of day: the sun over Odense on today's date ----------
+const odense = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, +x.value])), n = new Date(), day = (Date.UTC(p.year, p.month-1, p.day)-Date.UTC(p.year, 0, 0))/864e5; return { hour: p.hour+p.minute/60, day, off: Math.round((Date.UTC(p.year, p.month-1, p.day, p.hour, p.minute)-n)/36e5) }; };
+const NOW = odense(), SUN = (() => { const g = 2*Math.PI*(NOW.day-1)/365, eq = 229.18*(75e-6+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g)); return { dec: .006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g), noon: 12+NOW.off-10.358/15-eq/60 }; })();
+let hour = NOW.hour, ownTime = false; setInterval(() => { if (!ownTime && !document.hidden && window.__t) setHour(odense().hour); }, 60e3);
 function setHour(h) {
-  hour = h; const lat = 55.4*D2R, dec = 22.3*D2R, H = (h-13.29)*15*D2R, el = Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat)); // from south, west is plus
+  hour = h; const lat = 55.4*D2R, dec = SUN.dec, H = (h-SUN.noon)*15*D2R, el = Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat)); // from south, west is plus
   U.uSun.value.set(-Math.sin(az)*Math.cos(el), Math.sin(el), Math.cos(az)*Math.cos(el)).normalize(); const e = el/D2R, ss = THREE.MathUtils.smoothstep, day = ss(e, -5, 14), up = ss(e, -1.2, 5), warm = 1-ss(e, 1, 24);
   U.uSunCol.value.set(1, .92-.36*warm, .8-.6*warm).multiplyScalar(3.9*up); const dusk = ss(e, -9, 0)*(1-ss(e, 3, 16));
   U.uZen.value.set(.03, .052, .12).lerp(_p.set(.2, .42, .95), day); U.uHor.value.set(.055, .08, .15).lerp(_p.set(.78, .93, 1.12), day); U.uDusk.value.set(1.0, .36, .07).multiplyScalar(dusk);
-  U.uNight.value = 1-ss(e, -3, 5); R.toneMappingExposure = .92+.75*(1-day); shFdirty = true; $('hour').value = h; $('clock').textContent = String(Math.floor(h)).padStart(2, '0')+'.'+String(Math.round(h%1*60)%60).padStart(2, '0');
+  U.uNight.value = 1-ss(e, -3, 5); R.toneMappingExposure = .92+1.25*(1-day)+.6*day*(1-ss(e, 6, 34)); shFdirty = true; $('hour').value = h; $('clock').textContent = String(Math.floor(h+1e-6)).padStart(2, '0')+'.'+String(Math.floor((h+1e-6)%1*60)).padStart(2, '0'); station?.night(U.uNight.value);
 }
 // ---------- walking ----------
 let G, yaw = 0, pitch = 0, fly = false, vy = 0, eye = 1.7, goal = null; const GX = 2360, GZ = 1680, pos = new THREE.Vector3(), vel = new THREE.Vector2();
 const cell = (x, z) => { const i = Math.floor((x+240)*4), j = Math.floor((z+130)*4); return i < 0 || j < 0 || i >= GX || j >= GZ ? -1 : (j*GX+i)*4; };
-const free = (x, z) => { const c = cell(x, z); return c >= 0 && (G[c+2]&1) === 1; }, ground = (x, z) => { const c = cell(x, z); return c < 0 ? -.07 : (G[c]*256+G[c+1])/1000-10; };
+// the second map covers the north-west corner, out to the recycling station
+let G2; const cell2 = (x, z) => { const i = Math.floor((x+310)*4), j = Math.floor((z+265)*4); return i < 0 || j < 0 || i >= 720 || j >= 1220 ? -1 : (j*720+i)*4; };
+const free = (x, z) => { let c = cell(x, z); if (c >= 0 && (G[c+2]&1) === 1) return true; c = cell2(x, z); return c >= 0 && (G2[c+2]&1) === 1 && !(x > -234 && z > -124); };
+const ground = (x, z) => { let c = cell(x, z); if (c >= 0) return (G[c]*256+G[c+1])/1000-10; c = cell2(x, z); return c < 0 ? -.07 : (G2[c]*256+G2[c+1])/1000-10; };
+// 0: easy ground. 1: grass. 2: off the mapped paths in the west, where there are fences and closed yards
+const slowGround = (x, z) => { let c = cell2(x, z); if (c >= 0 && x < -140 && (x < -234 || z < -14) && !inside(x, z, YARD)) return G2[c+2]&2 ? 2 : 0; c = cell(x, z); return c >= 0 && G[c+2]&2 ? 1 : 0; };
+const YARD = [[-164, -160], [-235, -211], [-202, -248], [-150, -195]];
+// closes a turned rectangle on both maps
+const block = (x, z, w, d, a) => { const c = Math.cos(a), s = Math.sin(a); w = w/2+.25; d = d/2+.25; for (let u = -w; u <= w; u += .12) for (let v = -d; v <= d; v += .12) { const X = x+c*u+s*v, Z = z-s*u+c*v; for (const [M2, k] of [[G, cell(X, Z)], [G2, cell2(X, Z)]]) if (k >= 0) M2[k+2] &= 254; } };
 const near = (x, z) => { for (let r = 0; r < 12; r += .25) for (let a = 0; a < 6.28; a += .4) { const X = x+r*Math.cos(a), Z = z+r*Math.sin(a); if (free(X, Z)) return [X, Z]; } return [x, z]; };
 const PLACES = [['torv', 'Gartnertorvet', -21, 256, -24, 205], ['blok', 'Boligblokken', -3, 11, 13, -7], ['park', 'Parken', -21, 77, -12, 101], ['soe', 'Søen', -66, -122, -44, -70], ['rampe', 'Rampen', -3, 170, -22, 194], ['leg', 'Legepladsen', 90, 72, 76, 45], ['raekke', 'Rækkehusene', 177.5, -52, 177, 5], ['gaard', 'Gården', 50, 232, 40, 195], ['traepiller', 'Træpillerne', -13, 47, 30, 43], ['taarne', 'Tårnene', -137, 122, -172, 113]];
 function go(p) { const [x, z] = near(p[2], p[3]); pos.set(x, ground(x, z)+(fly ? 25 : eye), z); yaw = Math.atan2(-(p[4]-x), -(p[5]-z)); pitch = fly ? -.35 : .05; goal = null; vel.set(0, 0); cam.position.copy(pos); cam.rotation.set(pitch, yaw, 0); }
-const keys = {}, stick = { x: 0, y: 0 }; let run = false, lift = 0;
+const keys = {}, stick = { x: 0, y: 0 }; let run = true, lift = 0;
 const MAPK = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', KeyQ: 'dn', KeyE: 'up', Space: 'up', ShiftLeft: 'run', ShiftRight: 'run' };
-addEventListener('keydown', e => { if (e.target.matches?.('input')) e.target.blur(); if (e.code === 'KeyF') return setFly(!fly); if (e.code === 'KeyM') return toggleMap(); if (e.code === 'KeyH') return toggleKeys(); const k = MAPK[e.code]; if (k && !e.ctrlKey && !e.metaKey) { if (e.target.tagName !== 'BUTTON' || k !== 'up') e.preventDefault(); keys[k] = 1; goal = null; $('hint').hidden = true; } });
+addEventListener('keydown', e => { if (e.target.matches?.('input')) e.target.blur(); if (e.code === 'KeyF') return setFly(!fly); if (e.code === 'KeyM') return toggleMap(); if (e.code === 'KeyH') return toggleKeys(); const k = MAPK[e.code]; if (k && !e.ctrlKey && !e.metaKey) { if (e.target.tagName !== 'BUTTON' || k !== 'up') e.preventDefault(); keys[k] = 1; goal = null; if (k !== 'run') setAuto(false); $('hint').hidden = true; } });
 addEventListener('keyup', e => { const k = MAPK[e.code]; if (k) keys[k] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 function walk(dt) {
-  const v = (keys.run || run ? 8 : 2.6)*(fly ? 3.2 : 1); yaw += ((keys.tl|0)-(keys.tr|0))*1.7*dt; let f = (keys.f|0)-(keys.b|0)-stick.y, s = (keys.r|0)-(keys.l|0)+stick.x; const m = Math.hypot(f, s); if (m > 1) { f /= m; s /= m; }
+  if (auto) follow(dt);
+  const v = (run !== !!keys.run ? 8 : 2.6)*(fly ? 3.2 : 1); yaw += ((keys.tl|0)-(keys.tr|0))*1.7*dt; let f = (keys.f|0)-(keys.b|0)-stick.y, s = (keys.r|0)-(keys.l|0)+stick.x; const m = Math.hypot(f, s); if (m > 1) { f /= m; s /= m; }
   let wx = (-Math.sin(yaw)*f+Math.cos(yaw)*s)*v, wz = (-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
   if (goal) { const dx = goal.x-pos.x, dz = goal.z-pos.z, d = Math.hypot(dx, dz); if (d < .25) goal = null; else { const g = v*Math.min(1, d/.8); wx = dx/d*g; wz = dz/d*g; } }
   const k = 1-Math.exp(-dt*10); vel.x += (wx-vel.x)*k; vel.y += (wz-vel.y)*k; const n = Math.max(1, Math.ceil(vel.length()*dt/.1));
@@ -121,23 +135,23 @@ let stuck = 0;
 let locked = false, noLock = false, freed = 0;
 const turn = (dx, dy, k) => { k *= Math.tan(cam.fov*Math.PI/360)/Math.tan(65*Math.PI/360); yaw -= dx*k; pitch = clamp(pitch-dy*k, -1.45, 1.45); };
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked) freed = performance.now(); $('dot').hidden = !locked; $('clickt').textContent = locked ? 'Gå hen til prikken' : 'Styr med musen'; $('hint').hidden = true; });
-document.addEventListener('mousemove', e => { if (locked && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX, e.movementY, .0022); });
+document.addEventListener('mousemove', e => { if (locked) looked = performance.now(); if (locked && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX, e.movementY, .0022); });
 function lock(e) { const no = () => { if (performance.now()-freed > 2000) noLock = true; walkTo(e.clientX, e.clientY); }; if (noLock || !canvas.requestPointerLock) return no(); try { canvas.requestPointerLock()?.catch?.(no); } catch { no(); } }
 const touch = new Map();
-canvas.addEventListener('pointerdown', e => { if (locked || document.pointerLockElement) { if (e.button === 0) { const b = canvas.getBoundingClientRect(); walkTo(b.left+b.width/2, b.top+b.height/2); } return; } try { canvas.setPointerCapture(e.pointerId); } catch {} touch.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp }); canvas.classList.add('drag'); $('hint').hidden = true; });
+canvas.addEventListener('pointerdown', e => { if (locked || document.pointerLockElement) { if (e.button === 0) { const b = canvas.getBoundingClientRect(); walkTo(b.left+b.width/2, b.top+b.height/2); } return; } try { canvas.setPointerCapture(e.pointerId); } catch {} looked = performance.now(); touch.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp }); canvas.classList.add('drag'); $('hint').hidden = true; });
 canvas.addEventListener('pointermove', e => { const t = touch.get(e.pointerId); if (!t) return; if (e.pointerType === 'touch') { yaw += (e.clientX-t.x)*.0052; pitch = clamp(pitch+(e.clientY-t.y)*.0052, -1.45, 1.45); } else turn(e.clientX-t.x, e.clientY-t.y, .0036); t.x = e.clientX; t.y = e.clientY; });
 const end = e => { const t = touch.get(e.pointerId); touch.delete(e.pointerId); if (!touch.size) canvas.classList.remove('drag'); if (!t || e.type === 'pointercancel' || Math.hypot(e.clientX-t.sx, e.clientY-t.sy) > 6 || e.timeStamp-t.t > 400) return; if (e.pointerType === 'touch') walkTo(e.clientX, e.clientY); else if (e.button === 0) lock(e); };
-function walkTo(cx, cy) { if (fly) return;
+function walkTo(cx, cy) { if (fly) return; setAuto(false);
   const b = canvas.getBoundingClientRect(), d = new THREE.Vector3((cx-b.left)/b.width*2-1, -(cy-b.top)/b.height*2+1, .5).unproject(cam).sub(cam.position).normalize(); for (let s = .5; s < 90; s += .15) { const x = cam.position.x+d.x*s, y = cam.position.y+d.y*s, z = cam.position.z+d.z*s; if (y <= ground(x, z)+.03) { if (free(x, z)) { goal = { x, z }; stuck = 0; } return; } } }
 canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.fov = clamp(cam.fov+e.deltaY*.02, 25, 80); cam.updateProjectionMatrix(); lastA = [9, 9]; }, { passive: false });
-const pad = $('pad'), knob = $('knob'); let pid = null; const padMove = e => { const b = pad.getBoundingClientRect(), r = b.width/2; let x = (e.clientX-b.left-r)/r, y = (e.clientY-b.top-r)/r; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } stick.x = x; stick.y = y; goal = null; knob.style.transform = `translate(${x*r*.6}px,${y*r*.6}px)`; };
+const pad = $('pad'), knob = $('knob'); let pid = null; const padMove = e => { const b = pad.getBoundingClientRect(), r = b.width/2; let x = (e.clientX-b.left-r)/r, y = (e.clientY-b.top-r)/r; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } stick.x = x; stick.y = y; goal = null; setAuto(false); knob.style.transform = `translate(${x*r*.6}px,${y*r*.6}px)`; };
 pad.addEventListener('pointerdown', e => { pid = e.pointerId; pad.setPointerCapture(pid); padMove(e); $('hint').hidden = true; }); pad.addEventListener('pointermove', e => e.pointerId === pid && padMove(e)); for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, () => { pid = null; stick.x = stick.y = 0; knob.style.transform = ''; });
 // ---------- buttons ----------
-function setFly(v) { fly = v; $('fly').setAttribute('aria-pressed', v); $('fly').textContent = v ? 'Gå på jorden' : 'Flyv'; $('lift').hidden = !v; if (v) { pos.y += 18; pitch = -.3; } else { const [x, z] = near(pos.x, pos.z); pos.x = x; pos.z = z; pitch = 0; } goal = null; }
+function setFly(v) { if (v) setAuto(false); fly = v; $('fly').setAttribute('aria-pressed', v); $('fly').textContent = v ? 'Gå på jorden' : 'Flyv'; $('lift').hidden = !v; if (v) { pos.y += 18; pitch = -.3; } else { const [x, z] = near(pos.x, pos.z); pos.x = x; pos.z = z; pitch = 0; } goal = null; }
 $('fly').onclick = () => setFly(!fly); $('run').onclick = () => { run = !run; $('run').setAttribute('aria-pressed', run); };
 for (const [id, v] of [['up', 1], ['down', -1]]) { $(id).addEventListener('pointerdown', e => { lift = v; $(id).setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) $(id).addEventListener(n, () => lift = 0); }
-$('hour').oninput = e => { setHour(+e.target.value); };
+$('hour').oninput = e => { ownTime = true; setHour(+e.target.value); };
 $('places').innerHTML = PLACES.map((p, i) => `<button data-i="${i}">${p[1]}</button>`).join(''); $('places').onclick = e => { const i = e.target.dataset.i; if (i != null) { go(PLACES[i]); lastA = [9, 9]; } };
 function toggleMap() { if (locked) document.exitPointerLock(); const m = $('map'); m.classList.toggle('big'); $('mapb').setAttribute('aria-expanded', m.classList.contains('big')); }
 // the list of controls: H hides it, and the browser remembers the choice
@@ -145,6 +159,46 @@ function toggleKeys() { const m = $('keys').classList.toggle('min'); $('keysb').
 $('keysb').onclick = () => { toggleKeys(); $('keysb').blur(); }; try { if (localStorage.getItem('keys') === 'min') toggleKeys(); } catch {}
 $('mapb').onclick = toggleMap; const MX = 590, MZ = 420, MO = [-240, -130];
 $('mapi').onclick = e => { const m = $('map'); if (!m.classList.contains('big')) return toggleMap(); const b = $('mapi').getBoundingClientRect(), [x, z] = near(MO[0]+(e.clientX-b.left)/b.width*MX, MO[1]+(e.clientY-b.top)/b.height*MZ); pos.set(x, ground(x, z)+(fly ? 25 : eye), z); goal = null; toggleMap(); };
+// ---------- find the way: nothing is shown until a place is chosen, then only that one ----------
+const AIM = { waste: { name: 'Nærmeste affaldscontainer', id: 'nwaste', near: 3 }, yard: { name: 'Genbrugsstation Snapindvej', id: 'nyard', near: 7 } };
+let aim = null, way = null, auto = false, looked = 0, wayAt = new THREE.Vector3(1e9), wayT = 0;
+const YEL = new THREE.MeshBasicMaterial({ color: 0xffb71f, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const arrows = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.42, .42, 0, .12, .42, 0, .4, 0, 0, -.14, -.42, 0, .4, -.42, 0, .12], 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]); const m = new THREE.InstancedMesh(g, YEL, 160); m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
+const pin = (() => { const c = Object.assign(document.createElement('canvas'), { width: 128, height: 160 }), g = c.getContext('2d'); g.fillStyle = '#ffb71f'; g.strokeStyle = '#1c1606'; g.lineWidth = 7; g.beginPath(); g.moveTo(64, 154); g.bezierCurveTo(20, 96, 8, 84, 8, 60); g.arc(64, 60, 56, Math.PI, 0); g.bezierCurveTo(120, 84, 108, 96, 64, 154); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1c1606'; g.beginPath(); g.arc(64, 60, 20, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, toneMapped: false })); s.center.set(.5, 0); s.renderOrder = 9; s.visible = false; scene.add(s); return s; })();
+function goals(k) { if (k === 'yard') return [ENTRY]; const o = []; for (const [n, l] of Object.entries(M.lib)) if (/^Container_(Own_|Rest|Paper|Plastic)/.test(n)) for (let i = 0; i < l.i.length; i += 10) o.push([l.i[i], l.i[i+2]]); return o; }
+function setAim(k) { aim = aim === k ? null : k; setAuto(false); way = null; wayAt.set(1e9, 0, 0); for (const [n, a] of Object.entries(AIM)) $(a.id).setAttribute('aria-pressed', n === aim); arrows.visible = pin.visible = false; $('nway').hidden = !aim; $('mapl').setAttribute('points', ''); if (aim) { const a = AIM[aim]; a.goals ||= goals(aim); a.field ||= field(a.goals); findWay(); } }
+function setAuto(v) { if (auto === v) return; auto = v; $('nauto').textContent = v ? 'Stop' : 'Gå derhen'; if (!v) goal = null; }
+function findWay() {
+  const a = AIM[aim]; way = route(a.field, pos.x, pos.z); wayAt.copy(pos); if (!way) { $('ntext').textContent = 'Der er ingen vej herfra. Gå lidt tættere på en sti.'; arrows.visible = pin.visible = false; $('nauto').hidden = true; return; }
+  const L = way.line, there = way.length < a.near, g = a.goals[way.goal]; if (there) setAuto(false); $('nauto').hidden = there;
+  $('ntext').textContent = there ? 'Du er fremme.'+(aim === 'yard' ? ' Tjek åbningstiden på odenserenovation.dk.' : '') : (way.length < 1000 ? Math.round(way.length/5)*5+' m' : (way.length/1000).toFixed(1).replace('.', ',')+' km')+', ca. '+Math.max(1, Math.round(way.length/80))+' min. til fods';
+  // arrows sit at fixed distances from the goal, so they stay still while you walk
+  let n = 0, rest = way.length; const e = new THREE.Euler(), o = _m; for (let i = 1; i < L.length && n < 160; i++) { const A = L[i-1], B = L[i], d = Math.hypot(B[0]-A[0], B[1]-A[1]); for (let r = Math.floor(rest/1.5)*1.5; r > rest-d && n < 160; r -= 1.5) { const s = (rest-r)/d; if (way.length-r < 1.2 || r < .8) continue; const x = A[0]+(B[0]-A[0])*s, z = A[1]+(B[1]-A[1])*s, dx = (B[0]-A[0])/d, dz = (B[1]-A[1])/d, y = Math.max(ground(x, z), ground(x+dx*.4, z+dz*.4), ground(x-dx*.4, z-dz*.4))+.07; o.compose(_p.set(x, y, z), _q.setFromEuler(e.set(0, Math.atan2(-dx, -dz), 0)), _s.set(1, 1, 1)); arrows.setMatrixAt(n++, o); } rest -= d; }
+  arrows.count = n; arrows.instanceMatrix.needsUpdate = true; arrows.visible = n > 0 && !there; pin.position.set(g[0], ground(g[0], g[1])+(aim === 'yard' ? 3 : 1.7), g[1]); pin.visible = true; $('mapl').setAttribute('points', L.map(p => p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '));
+}
+function guide(t) { if (!aim) return; if (t-wayT > 300 && Math.hypot(pos.x-wayAt.x, pos.z-wayAt.z) > .7) { wayT = t; findWay(); } if (pin.visible) { const d = pin.position.distanceTo(cam.position), h = Math.max(.9, d*.055); pin.scale.set(h*.8, h, 1); } }
+function follow(dt) {
+  if (!way || fly) return setAuto(false); const L = way.line; let i = 1, q = [pos.x, pos.z], best = 1e9;
+  for (let k = 1; k < Math.min(L.length, 8); k++) { const A = L[k-1], B = L[k], l = Math.max(1e-6, (B[0]-A[0])**2+(B[1]-A[1])**2), s = clamp(((pos.x-A[0])*(B[0]-A[0])+(pos.z-A[1])*(B[1]-A[1]))/l, 0, 1), x = A[0]+(B[0]-A[0])*s, z = A[1]+(B[1]-A[1])*s, d = Math.hypot(x-pos.x, z-pos.z); if (d < best-.01) { best = d; i = k; q = [x, z]; } }
+  const ahead = need => { let a = q; for (let k = i; k < L.length; k++) { const d = Math.hypot(L[k][0]-a[0], L[k][1]-a[1]); if (d >= need) return [a[0]+(L[k][0]-a[0])*need/d, a[1]+(L[k][1]-a[1])*need/d]; need -= d; a = L[k]; } return a; };
+  // aim as far ahead as one can walk in a straight line, so that corners are not cut
+  const clear = p => { const d = Math.hypot(p[0]-pos.x, p[1]-pos.z), n = Math.ceil(d/.1); for (let k = 1; k <= n; k++) if (!free(pos.x+(p[0]-pos.x)*k/n, pos.z+(p[1]-pos.z)*k/n)) return false; return true; };
+  let p; for (const n of [2.4, 1.6, 1, .6, .35]) { p = ahead(n); if (clear(p)) break; }
+  goal = { x: p[0], z: p[1] }; const far = ahead(3);
+  if (performance.now()-looked > 1500) { let d = Math.atan2(-(far[0]-pos.x), -(far[1]-pos.z))-yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d*(1-Math.exp(-dt*2.5)); pitch += (-.08-pitch)*(1-Math.exp(-dt*1.5)); }
+}
+for (const k in AIM) $(AIM[k].id).onclick = e => { setAim(k); e.currentTarget.blur(); }; $('nauto').onclick = () => { if (fly) setFly(false); findWay(); setAuto(!auto); $('nauto').blur(); };
+$('nopen').onclick = () => { const v = $('nav').classList.toggle('open'); $('nopen').setAttribute('aria-expanded', v); };
+// ---------- start where the person stands. The position stays in the browser ----------
+const canPlace = 'geolocation' in navigator && window.top === window.self && isSecureContext; $('nhere').hidden = !canPlace;
+const say = t => { $('say').textContent = t; $('say').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('say').hidden = true, 7000); };
+function toModel(lon, lat) { const a = (lon-10.35819809966586)*1e4, b = (lat-55.396776039565765)*1e4; return [a*6.3161616305+b*.8367266889, -(-a*.4761600582+b*11.0982291734)]; }
+function here() { say('Finder din placering'); navigator.geolocation.getCurrentPosition(p => { const [x, z] = toModel(p.coords.longitude, p.coords.latitude), [X, Z] = near(x, z), a = Math.round(p.coords.accuracy);
+    if (!free(X, Z)) { const d = Math.hypot(x-50, z-80); return say('Du er ikke i Gartnerbyen lige nu, men ca. '+(d < 1000 ? Math.round(d/50)*50+' m' : (d/1000).toFixed(d < 1e4 ? 1 : 0).replace('.', ',')+' km')+' væk.'); }
+    if (fly) setFly(false); setAuto(false); goal = null; vel.set(0, 0); pos.set(X, ground(X, Z)+eye, Z); lastA = [9, 9]; if (aim) findWay(); say('Du står her nu, med op til '+a+' m usikkerhed.'); },
+  e => say(e.code === 1 ? 'Du har ikke givet lov til at bruge din placering. Det kan ændres i browserens indstillinger.' : 'Din placering kunne ikke findes. Prøv igen udendørs.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }
+$('nhere').onclick = here; $('askyes').onclick = () => { $('ask').hidden = true; here(); }; $('askno').onclick = () => { $('ask').hidden = true; };
+async function askPlace() { if (!canPlace || !matchMedia('(pointer:coarse)').matches || location.hash) return; let st = 'prompt'; try { st = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {} if (st === 'granted') here(); else if (st === 'prompt') { $('ask').hidden = false; $('hint').hidden = true; } }
 // ---------- lake mirror ----------
 let mir, wl = -.42; const mc = new THREE.PerspectiveCamera(), refl = new THREE.Matrix4();
 function mirror(w, h) {
@@ -164,23 +218,23 @@ function draw() {
 function loop(t) {
   requestAnimationFrame(loop); const ms = t-last, dt = Math.min(ms/1000, .1); last = t; if (document.hidden) return; U.uTime.value = t/1000; walk(dt); draw(); frames++;
   if (frames > 40 && ms < 400) { if (ms > 27) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow-1); } if (slow > 30 && scale <= .55 && Q.lod > 16) { Q.lod *= .6; Q.plants *= .7; Q.things *= .7; if (grass) grass.geometry.instanceCount >>= 1; lastA = [9, 9]; slow = 0; } if (slow > 30 && scale > .5) { scale = Math.max(.5, scale*.84); slow = 0; } if (fast > 600 && scale < 1) { scale = Math.min(1, scale*1.1); fast = 0; } }
-  const px = (pos.x-MO[0])/MX*100, py = (pos.z-MO[1])/MZ*100; $('me').style.cssText = `left:${px}%;top:${py}%;transform:translate(-50%,-50%) rotate(${-yaw}rad)`;
+  guide(t); const px = (pos.x-MO[0])/MX*100, py = (pos.z-MO[1])/MZ*100; $('me').style.cssText = `left:${px}%;top:${py}%;transform:translate(-50%,-50%) rotate(${-yaw}rad)`;
 }
 const rest = () => new Promise(r => setTimeout(r, 0));
 async function start() {
   const names = Object.keys(SIZE), F = Object.fromEntries(await Promise.all(names.map(async n => [n, await get(n)]))); await MeshoptDecoder.ready;
   step('Bygger husene', .87); await rest(); M = JSON.parse(new TextDecoder().decode(F['model.json'])); BUF = { near: F['near.bin'], town: F['town.bin'] };
-  const [a, b, c, l, g, la] = await Promise.all([bitmap(F['near1.webp'], 'image/webp'), bitmap(F['near2.webp'], 'image/webp'), bitmap(F['far.webp'], 'image/webp'), bitmap(F['leaves.webp'], 'image/webp'), bitmap(F['ground.png'], 'image/png'), bitmap(F['lamps.png'], 'image/png')]);
+  const [a, b, c, l, g, la, g2] = await Promise.all([bitmap(F['near1.webp'], 'image/webp'), bitmap(F['near2.webp'], 'image/webp'), bitmap(F['far.webp'], 'image/webp'), bitmap(F['leaves.webp'], 'image/webp'), bitmap(F['ground.png'], 'image/png'), bitmap(F['lamps.png'], 'image/png'), bitmap(F['ground2.png'], 'image/png')]);
   U.uNear.value = layers([a, b], 1024, 4, M.hi.length, Q.tex); await rest(); U.uFar.value = layers([c], 512, 8, M.lo.length, Q.tex); U.uLeaf.value = layers([l], 512, 4, M.leaf.length, Q.tex); step('Bygger husene', .91); await rest();
-  const x = new OffscreenCanvas(GX, GZ).getContext('2d', { willReadFrequently: true }); x.drawImage(g, 0, 0); G = x.getImageData(0, 0, GX, GZ).data;
+  const x = new OffscreenCanvas(GX, GZ).getContext('2d', { willReadFrequently: true }); x.drawImage(g, 0, 0); G = x.getImageData(0, 0, GX, GZ).data; const x2 = new OffscreenCanvas(720, 1220).getContext('2d', { willReadFrequently: true }); x2.drawImage(g2, 0, 0); G2 = x2.getImageData(0, 0, 720, 1220).data;
   const gt = new THREE.DataTexture(new Uint8Array(G.buffer), GX, GZ); gt.minFilter = gt.magFilter = THREE.NearestFilter; gt.needsUpdate = true; U.uGround.value = gt;
   const lt = new THREE.Texture(la); lt.flipY = false; lt.colorSpace = THREE.NoColorSpace; lt.generateMipmaps = false; lt.minFilter = THREE.LinearFilter; lt.needsUpdate = true; U.uLamp.value = lt;
   const [nx, ny, nz] = M.sky.n, sk = new Uint8Array(nx*ny*nz*4); MeshoptDecoder.decodeVertexBuffer(sk, nx*ny*nz, 4, BUF.near.subarray(M.sky.at[0], M.sky.at[0]+M.sky.at[1])); const zz = new Uint8Array(sk.length); for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) zz.set(sk.subarray((y*nz+z)*nx*4, (y*nz+z+1)*nx*4), (z*ny+y)*nx*4);
   const t3 = new THREE.Data3DTexture(zz, nx, ny, nz); t3.format = THREE.RGBAFormat; t3.minFilter = t3.magFilter = THREE.LinearFilter; t3.unpackAlignment = 1; t3.needsUpdate = true; U.uSky.value = t3;
   let k = 0; for (const s of M.static) { const m = new THREE.Mesh(geo(s, s.g, s.a, s.b), MAT[s.c]); m.matrixAutoUpdate = false; m.userData = { c: s.c, g: s.g }; if (s.c === 'g') m.renderOrder = 3; main.add(m); statics.push(m); if (s.c === 'w') { water.push(m); } if (++k%60 === 0) await rest(); }
-  step('Planter træerne', .95); await rest(); for (const [n, v] of Object.entries(M.lib)) buildLib(n, v); BUF = {}; buildDepth(); buildGrass();
+  step('Planter træerne', .95); await rest(); for (const [n, v] of Object.entries(M.lib)) buildLib(n, v); BUF = {}; station = buildStation(ground, block, MAT.o); main.add(station.mesh); statics.push(station.mesh); scene.add(station.sign); makeGrid(free, ground, slowGround, inside, JSON.parse(new TextDecoder().decode(F['paths.json']))); buildDepth(); buildGrass();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), mk(S.skyV, S.skyF, {}, { depthWrite: false })); sky.frustumCulled = false; sky.renderOrder = 1; scene.add(sky); U.uShN.value = shN.depthTexture; U.uShF.value = shF.depthTexture;
-  setHour(hour); const h = PLACES.find(p => '#'+p[0] === location.hash) || PLACES[0]; go(h); step('Tænder solen', .98); await rest(); draw(); $('load').classList.add('done'); setTimeout(() => $('load')?.remove(), 700); document.body.classList.add('ready');
-  window.__t = { THREE, R, U, cam, pos, scene, draw, setHour, go, PLACES, setFly, walk, free, ground, keys, main, libs, statics, look: (y, p) => { yaw = y; pitch = p; lastA = [9, 9]; cam.position.copy(pos); cam.rotation.set(pitch, yaw, 0); }, get scale() { return scale; }, set scale(v) { scale = v; } }; if (!q.has('still')) requestAnimationFrame(loop);
+  setHour(hour); const h = PLACES.find(p => '#'+p[0] === location.hash) || PLACES[0]; go(h); step('Tænder solen', .98); await rest(); draw(); $('load').classList.add('done'); askPlace(); setTimeout(() => $('load')?.remove(), 700); document.body.classList.add('ready');
+  window.__t = { setAim, findWay, here, toModel, setAuto, get way() { return way; }, get aim() { return aim; }, get auto() { return auto; }, SUN, get hour() { return hour; }, THREE, R, U, cam, pos, scene, draw, setHour, go, PLACES, setFly, walk, free, ground, keys, main, libs, statics, look: (y, p) => { yaw = y; pitch = p; lastA = [9, 9]; cam.position.copy(pos); cam.rotation.set(pitch, yaw, 0); }, get scale() { return scale; }, set scale(v) { scale = v; } }; if (!q.has('still')) requestAnimationFrame(loop);
 }
 start().catch(e => { console.error(e); step('Siden kunne ikke starte: '+e.message+'. Prøv at genindlæse.'); });
