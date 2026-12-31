@@ -77,5 +77,10 @@ input[type=search]{width:100%;height:46px;font:inherit;font-size:max(16px,1rem);
 <div id="lift" class="p" hidden><button id="up" data-ta="upl" data-t="up"></button><button id="down" data-ta="downl" data-t="down"></button></div>
 <nav id="dock" class="p"><button id="run" data-i="run" aria-pressed="true" data-t="run"></button><button id="fly" data-i="fly" aria-pressed="false"></button></nav>
 <div id="load"><img src="data/cover.jpg" alt=""><div class="t"><h1 data-t="title">Gå gennem Gartnerbyen</h1><p id="step" role="status">Henter Gartnerbyen</p><div id="track"><div id="bar"></div></div></div></div>
-<script type="module" src="app.js"></script>
+<script>
+// If the browser has kept old files beside new ones, the page cannot start: fetch every file again and start over, once.
+{ let done = false; const heal = async () => { if (done || document.body.classList.contains('ready')) return; done = true; try { if (sessionStorage.getItem('heal')) return; sessionStorage.setItem('heal', '1'); const v = document.querySelector('script[type=module]').src; await Promise.all([location.pathname, v, ...performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin) && /\.js(\?|$)/.test(n))].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); } catch {} };
+addEventListener('error', heal, true); addEventListener('unhandledrejection', heal); }
+</script>
+<script type="module" src="app.js?v=1798750890"></script>
 </body></html>

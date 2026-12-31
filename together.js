@@ -12,7 +12,7 @@ export function personGeo(THREE, jacket) {
 }
 // me(): what to send. changed(): the number of friends has changed
 export async function together(id, { THREE, scene, mat, carGroup, me, changed, first }) {
-  const { joinRoom } = await import('./trystero.min.js'), test = window.__relay, room = joinRoom({ appId: 'hoblitdk.github.io/gartnerbyen', password: id.slice(6), identity: 'none', maxUsers: 8, ...(test ? { relayConfig: { urls: test } } : {}) }, 'gang-'+id.slice(0, 6)), act = room.makeAction('p'), who = new Map(); let sent = 0, was = '', seen = 0;
+  const { joinRoom } = await import('./trystero.min.js?v=1798750890'), test = window.__relay, room = joinRoom({ appId: 'hoblitdk.github.io/gartnerbyen', password: id.slice(6), identity: 'none', maxUsers: 8, ...(test ? { relayConfig: { urls: test } } : {}) }, 'gang-'+id.slice(0, 6)), act = room.makeAction('p'), who = new Map(); let sent = 0, was = '', seen = 0;
   const drop = k => { const f = who.get(k); if (!f) return; who.delete(k); scene.remove(f.g); f.g.children[0].geometry.dispose(); changed(who.size); };
   act.onMessage((d, { peerId }) => { if (!Array.isArray(d) || d.length !== 5 || !d.every(Number.isFinite) || Math.abs(d[0]) > 600 || Math.abs(d[2]) > 600 || d[1] < -20 || d[1] > 300) return; let f = who.get(peerId);
     if (!f) { if (who.size > 7) return; const g = new THREE.Group(), b = new THREE.Mesh(personGeo(THREE, COL[seen++%COL.length]), mat); g.add(b); scene.add(g); g.position.set(d[0], d[1], d[2]); f = { g, b, car: null, to: d, at: 0 }; who.set(peerId, f); changed(who.size, true); if (seen === 1) first?.(d); } f.to = d; f.at = performance.now(); });
