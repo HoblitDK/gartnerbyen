@@ -2,7 +2,7 @@
 // so "the nearest container" and "the way from here" are both read straight from it.
 const X0 = -310, Z0 = -265, NX = 1320, NZ = 1110, S = .5;
 // closed or private yard of Odense Renovation: only used when there is no other way
-const PRIVATE = [[-150, 28], [-222, 128], [-205, 157], [-178, 146], [-135, 159], [-85, 125], [-80, 62], [-100, 45]].map(([x, y]) => [x, -y]);
+export const PRIVATE = [[-150, 28], [-222, 128], [-205, 157], [-178, 146], [-135, 159], [-85, 125], [-80, 62], [-100, 45]].map(([x, y]) => [x, -y]);
 let cost, H, open;
 // paths: the mapped roads and footpaths as flat lists x, z, x, z ... A route stays on them for as long as it can:
 // other paving costs seven times as much, grass ten times, so they are only used from where you stand to the nearest path, and at the end.
