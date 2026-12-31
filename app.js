@@ -1,18 +1,18 @@
 import * as THREE from './three.module.min.js';
 import { MeshoptDecoder } from './meshopt_decoder.mjs';
-import * as S from './shaders.js?v=1798751373';
-import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798751373';
-import { makeGrid, field, route } from './nav.js?v=1798751373';
-import { plantWest } from './west.js?v=1798751373';
-import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798751373';
-import { PRIVATE } from './nav.js?v=1798751373';
-import { makeRoads, driveField, driveRoute } from './drive.js?v=1798751373';
-import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798751373';
-import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798751373';
-import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798751373';
-import { together, newRoom, okRoom } from './together.js?v=1798751373';
-import { makeFire } from './fire.js?v=1798751373';
-import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798751373';
+import * as S from './shaders.js?v=1798752003';
+import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798752003';
+import { makeGrid, field, route } from './nav.js?v=1798752003';
+import { plantWest } from './west.js?v=1798752003';
+import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798752003';
+import { PRIVATE } from './nav.js?v=1798752003';
+import { makeRoads, driveField, driveRoute } from './drive.js?v=1798752003';
+import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798752003';
+import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798752003';
+import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798752003';
+import { together, newRoom, okRoom } from './together.js?v=1798752003';
+import { makeFire } from './fire.js?v=1798752003';
+import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798752003';
 const $ = id => document.getElementById(id), D2R = Math.PI/180, clamp = THREE.MathUtils.clamp, q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
 const low = store.get('low') === '1', L2 = (da, e) => en ? e : da;
@@ -369,9 +369,12 @@ $('nhunt').onclick = startHunt; $('huntx').onclick = stopHunt;
 // ---------- walking together with friends: only after a yes, and only in the open page, not in the copy inside claude.ai ----------
 let bud = null, budRoom = '', budT = 0; const canBud = window.top === window.self && 'WebSocket' in window && !!window.crypto?.subtle; $('nwith').parentElement.hidden = !canBud;
 const budLink = () => sendLink(pageUrl()+'#sammen='+budRoom, t('budlink')), DOTS = [];
-function budBtn() { $('nbud').hidden = $('nbudx').hidden = !budRoom; const n = bud?.size || 0, s = n ? t(n === 1 ? 'budn' : 'budns', n) : t('budwait'), e = $('nbud').lastElementChild; if (e.textContent !== s) e.textContent = s; }
+function budBtn() { $('nbud').hidden = $('nbudx').hidden = !budRoom; micBtn(); const n = bud?.size || 0, s = n ? t(n === 1 ? 'budn' : 'budns', n) : t('budwait'), e = $('nbud').lastElementChild; if (e.textContent !== s) e.textContent = s; }
+let micBad = false; const canMic = !!navigator.mediaDevices?.getUserMedia;
+function micBtn() { const b = $('nmic'), v = bud?.voice, on = !!v?.on; b.hidden = !bud || !canMic; b.setAttribute('aria-pressed', on); const s = t(!on ? 'mic' : v.ok || !bud.size ? 'micon' : 'micwait'), e = b.lastElementChild; if (e.textContent !== s) e.textContent = s; }
+$('nmic').onclick = async () => { $('nmic').blur(); const v = bud?.voice; if (!v) return; if (v.on) return v.stop(); micBad = false; try { await v.start(); if (v.on) say(t('micsay'), 4000); } catch (e) { console.warn(e.name); say(t('micno'), 8000); } };
 function askJoin(id) { openMenu(false); if (locked) document.exitPointerLock(); if (budRoom) return budLink(); $('joind').textContent = t(id ? 'joinguest' : 'joinhost'); $('joinyes').textContent = t(id ? 'joinyes' : 'joinmake'); $('join').hidden = false; $('hint').hidden = true; $('joinyes').onclick = () => { $('join').hidden = true; startBud(id); }; }
-async function startBud(id) { budRoom = id || newRoom(); budBtn(); if (!id) budLink(); const mine = budRoom; try { const b = await together(budRoom, { THREE, scene, mat: MAT.o, carGroup: () => { const g = carBody(new THREE.Group()); g.rotation.y = Math.PI/2; return g; }, me: () => { const m = car?.on ? 1 : fly ? 2 : 0; return [pos.x, pos.y-eye, pos.z, m === 1 ? car.h : yaw].map(v => Math.round(v*100)/100).concat(m); }, changed: (n, on) => { say(t(on ? 'budin' : 'budout'), 3000); budBtn(); },
+async function startBud(id) { budRoom = id || newRoom(); budBtn(); if (!id) budLink(); const mine = budRoom; try { const b = await together(budRoom, { THREE, scene, mat: MAT.o, carGroup: () => { const g = carBody(new THREE.Group()); g.rotation.y = Math.PI/2; return g; }, me: () => { const m = car?.on ? 1 : fly ? 2 : 0; return [pos.x, pos.y-eye, pos.z, m === 1 ? car.h : yaw].map(v => Math.round(v*100)/100).concat(m); }, changed: (n, on) => { say(t(on ? 'budin' : 'budout'), 3000); budBtn(); }, talk: () => { micBtn(); if (bud?.voice.bad && !micBad) { micBad = true; say(t('micbad'), 8000); } }, heard: () => say(t('micin'), 4000),
     first: d => { if (!id || auto) return; const [x, z] = near(d[0]-5*Math.sin(d[3]+.25), d[2]-5*Math.cos(d[3]+.25)); if (fly) setFly(false); pos.set(x, ground(x, z)+eye, z); yaw = Math.atan2(-(d[0]-x), -(d[2]-z)); pitch = 0; vel.set(0, 0); goal = null; lastA = [9, 9]; } }); if (budRoom !== mine) return b.leave(); bud = b; budT = performance.now(); } catch (e) { console.warn(e); if (budRoom === mine) { stopBud(); say(t('budfail')); } } }
 function stopBud() { budRoom = ''; bud?.leave(); bud = null; budT = 0; budBtn(); budMap(); }
 function budMap() { let i = 0; if (bud) for (const f of bud.who.values()) { const c = DOTS[i] ||= $('line').appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'circle')); c.setAttribute('cx', f.g.position.x); c.setAttribute('cy', f.g.position.z); c.setAttribute('r', $('mapg').getAttribute('r')); c.setAttribute('fill', '#2f7bff'); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', $('mapg').getAttribute('stroke-width')); c.removeAttribute('visibility'); i++; } for (; i < DOTS.length; i++) DOTS[i].setAttribute('visibility', 'hidden'); }
