@@ -20,6 +20,8 @@ export function plantWest(lib, ground, grass, free, block, paths, yard) {
     for (let i = 0; i < n*3; i++) { const x = rnd(x0, x1), z = rnd(z0, z1), d = path(x, z); if (!inside(x, z, P) || !lawn(x, z, .8) || d < 2.6) continue; const k = rnd(.7, 1.35); if (rnd() < .5) { add('Bush', x, z, k); if (k > 1) block(x, z, .5, .5, 0); } else add('Low_shrub', x, z, k*1.2); }
     for (let i = 0; i < n*2; i++) { const x = rnd(x0, x1), z = rnd(z0, z1); if (inside(x, z, P) && lawn(x, z, .5) && path(x, z) > 3) add('Lake_low_grass_A', x, z, rnd(.7, 1.2), rnd(.9, 1.8)); } }
   for (const [x, z] of yard.trees) tree(x, z, rnd(5.5, 7.5));
+  // the crossing west of the towers: a lamp stood on the path, and the hedges end neatly beside the opening
+  { const I = lib.Town_lamp.i; for (let i = 0; i < I.length; i += 10) if (Math.hypot(I[i]+195.8, I[i+2]-51.7) < .5) { I[i] += 1.6; I[i+2] -= 2.1; } }
   // lamps, benches and bins
   const lamps = [], lamp = (n, x, z, a = 0) => { add(n, x, z, 1, 1, a); lamps.push([x, z, n === 'Town_lamp' ? 21 : 13]); block(x, z, .3, .3, 0); };
   let last = [1e9, 0]; for (const P of paths) for (let i = 2; i < P.length; i += 2) { const L = Math.hypot(P[i]-P[i-2], P[i+1]-P[i-1]); for (let t = 0; t < L; t += 2) { const ux = (P[i]-P[i-2])/L, uz = (P[i+1]-P[i-1])/L, x = P[i-2]+ux*t-uz*2.2, z = P[i-1]+uz*t+ux*2.2; if (x < -268 || x > -212 || z < -172 || z > 24 || lamps.some(l => Math.hypot(l[0]-x, l[1]-z) < 27) || !lawn(x, z, .4) || path(x, z) < 1.7) continue; lamp('Park_lamp', x, z); } }

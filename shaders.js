@@ -41,6 +41,7 @@ export const solidF = common + /* glsl */`
 in vec3 wp, wn; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DArray uNear, uFar, uLeaf; out vec4 o;
 void main(){
   if(wp.y<uClip) discard;
+  if(wp.x<-180.&&wp.x>-206.&&wp.y>-.045&&wp.y<2.4&&abs(dot(wp.xz-vec2(-192.6,56.2),vec2(.616,-.788)))<1.9) discard; // an opening in the hedges and the fence where the mapped path crosses
   vec3 V=normalize(uCam-wp), gn=normalize(cross(dFdx(wp),dFdy(wp))); if(dot(gn,V)<0.) gn=-gn;
   vec3 n=normalize(wn), alb=vc.rgb*vc.rgb; float ro=vc.a, me=vm.z/255., a=1.; vec3 em=vec3(0);
   #ifdef LEAF
