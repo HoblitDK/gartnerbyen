@@ -82,5 +82,5 @@ input[type=search]{width:100%;height:46px;font:inherit;font-size:max(16px,1rem);
 { let done = false; const heal = async () => { if (done || document.body.classList.contains('ready')) return; done = true; try { if (sessionStorage.getItem('heal')) return; sessionStorage.setItem('heal', '1'); const v = document.querySelector('script[type=module]').src; await Promise.all([location.pathname, v, ...performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin) && /\.js(\?|$)/.test(n))].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); } catch {} };
 addEventListener('error', heal, true); addEventListener('unhandledrejection', heal); }
 </script>
-<script type="module" src="app.js?v=1798750890"></script>
+<script type="module" src="app.js?v=1798751373"></script>
 </body></html>
