@@ -268,7 +268,7 @@ document.addEventListener('touchmove', e => { if (small.matches && e.cancelable 
 for (const el of [pad, canvas]) el.addEventListener('touchstart', e => { if (small.matches && e.cancelable) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
 
 // ---------- start where the person stands. The position stays in the browser ----------
-const canPlace = 'geolocation' in navigator && window.top === window.self && isSecureContext; $('nhere').parentNode.hidden = !canPlace;
+const canPlace = 'geolocation' in navigator && window.top === window.self && isSecureContext; $('nhere').hidden = !canPlace;
 const say = (s, ms = 7000) => { $('say').textContent = s; $('say').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('say').hidden = true, ms); };
 function toModel(lon, lat) { const a = (lon-10.35819809966586)*1e4, b = (lat-55.396776039565765)*1e4; return [a*6.3161616305+b*.8367266889, -(-a*.4761600582+b*11.0982291734)]; }
 // first: asked for when the page opens. Someone who is somewhere else then starts in the park.
@@ -276,7 +276,7 @@ function here(first = false) { openMenu(false); say(t('finding')); navigator.geo
     if (!free(X, Z)) { const d = Math.hypot(x-50, z-80); const far = t('faraway', d < 1000 ? Math.round(d/50)*50+' m' : (d/1000).toFixed(d < 1e4 ? 1 : 0).replace('.', en ? '.' : ',')+' km'); if (first === true) { setAuto(false); go(PLACES.find(p => p[0] === 'park')); lastA = [9, 9]; if (aim) findWay(); return say(t('outpark', far), 11000); } return say(t('outside', far)); }
     if (fly) setFly(false); setAuto(false); goal = null; vel.set(0, 0); pos.set(X, ground(X, Z)+eye, Z); lastA = [9, 9]; if (aim) findWay(); say(t('youhere', a)); },
   e => say(t(e.code === 1 ? 'denied' : 'notfound')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }
-$('nhere').onclick = () => here(); $('askyes').onclick = () => { $('ask').hidden = true; here(true); }; $('askno').onclick = () => { $('ask').hidden = true; };
+$('nhere').onclick = () => { $('nhere').blur(); here(); }; $('askyes').onclick = () => { $('ask').hidden = true; here(true); }; $('askno').onclick = () => { $('ask').hidden = true; };
 // ---------- help with sorting, opens by itself on arrival ----------
 let arrived = null;
 let sorting = null; function openSort(k) { if (locked) document.exitPointerLock(); openMenu(false); if ($('map').classList.contains('big')) bigMap(false); sorting = k; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }, yard = k === 'yard', L = $('sortb'); L.textContent = ''; $('sortq').value = ''; $('sorta').textContent = '';
