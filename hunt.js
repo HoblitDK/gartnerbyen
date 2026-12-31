@@ -1,0 +1,15 @@
+// The treasure hunt: ten small garden gnomes, put in new places every time, always close to a path one can walk on.
+export function gnomeGeo(THREE) {
+  const p = [], n = [], c = [], m = [], ix = []; const add = (g, col, x, y, z, glow = 0) => { const P = g.attributes.position, N = g.attributes.normal, o = p.length/3; for (let i = 0; i < P.count; i++) { p.push(P.getX(i)+x, P.getY(i)+y, P.getZ(i)+z); n.push(N.getX(i), N.getY(i), N.getZ(i)); c.push(...col.map(Math.sqrt), .7); m.push(255, 0, 0, glow); } for (let i = 0; i < g.index.count; i++) ix.push(g.index.getX(i)+o); };
+  const S = (r, a = 1, b = 1) => { const g = new THREE.SphereGeometry(r, 14, 10); g.scale(1, a, b); g.computeVertexNormals(); return g; }, C = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 16);
+  add(C(.1, .15, .26), [.05, .16, .5], 0, .19, 0); add(C(.153, .153, .035), [.02, .015, .01], 0, .16, 0); for (const s of [-1, 1]) { add(S(.065, .7, 1.5), [.03, .018, .01], s*.07, .045, .05); add(S(.05, 2, 1), [.05, .16, .5], s*.145, .23, .03); add(S(.034), [.75, .42, .28], s*.155, .13, .06); }
+  add(S(.095), [.75, .42, .28], 0, .38, 0); add(S(.026), [.7, .25, .16], 0, .375, .1); for (const s of [-1, 1]) add(S(.012), [.01, .01, .01], s*.036, .405, .085); const B = new THREE.ConeGeometry(.085, .2, 14); B.rotateX(Math.PI); add(B, [.9, .9, .86], 0, .27, .055, 1); add(S(.05, .6, .7), [.9, .9, .86], 0, .345, .075, 1); add(new THREE.ConeGeometry(.115, .3, 18), [.75, .02, .015], 0, .575, -.005); add(C(.12, .12, .03), [.6, .015, .01], 0, .43, 0);
+  const G = new THREE.BufferGeometry(), F = (k, a, s) => G.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); F('position', p, 3); F('normal', n, 3); F('c0', c, 4); F('t0', new Array(p.length/3*2).fill(0), 2); G.setAttribute('m0', new THREE.BufferAttribute(new Uint8Array(m), 4, true)); G.setIndex(ix); return G;
+}
+// beside a path, on open ground with something to hide by, inside the houses and the park
+export function hidingPlaces(paths, free, ok, count = 10, R = Math.random) {
+  const L = []; for (const P of paths) for (let i = 2; i < P.length; i += 2) { const d = Math.hypot(P[i]-P[i-2], P[i+1]-P[i-1]); if (d > .5 && P[i] > -62 && P[i] < 300 && P[i+1] > -110 && P[i+1] < 250) L.push([P[i-2], P[i-1], P[i], P[i+1], d]); } const all = L.reduce((s, l) => s+l[4], 0), o = [];
+  for (let n = 0, gap = 45; o.length < count && n < 6000; n++) { if (n%400 === 399) gap *= .85; let q = R()*all, l = L[0]; for (l of L) if ((q -= l[4]) < 0) break; const u = R(), s = (R() < .5 ? -1 : 1)*(2.2+R()*3.6), x = l[0]+(l[2]-l[0])*u-(l[3]-l[1])/l[4]*s, z = l[1]+(l[3]-l[1])*u+(l[2]-l[0])/l[4]*s; if (x < -62 || x > 300 || z < -110 || z > 250 || o.some(p => Math.hypot(p[0]-x, p[1]-z) < gap)) continue;
+    let near = false, room = 0; for (let a = 0; a < 6.28; a += .52) { if (!free(x+.3*Math.cos(a), z+.3*Math.sin(a))) { room = -99; break; } if (free(x+1.1*Math.cos(a), z+1.1*Math.sin(a))) room++; else near = true; } if (!near || room < 4 || !ok(x, z)) continue; o.push([x, z, R()*6.28]); }
+  return o;
+}

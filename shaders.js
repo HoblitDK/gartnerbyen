@@ -2,7 +2,7 @@
 export const common = /* glsl */`
 precision highp float; precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
 uniform vec3 uSun, uSunCol, uZen, uHor, uCam, uDusk; uniform float uNight, uTime, uClip, uFog;
-uniform vec3 uFire, uFireP; uniform sampler3D uSky; uniform sampler2DShadow uShN, uShF; uniform mat4 uMN, uMF; uniform sampler2D uLamp, uLamp2;
+uniform vec3 uFire, uFireP; uniform vec4 uSeason; uniform float uSnow, uWet, uCloud; uniform sampler3D uSky; uniform sampler2DShadow uShN, uShF; uniform mat4 uMN, uMF; uniform sampler2D uLamp, uLamp2;
 vec3 look(vec3 c){ c=pow(max(c,0.),vec3(1.22))*1.12; float l=dot(c,vec3(.2126,.7152,.0722)); return clamp(mix(vec3(l),c,1.22),0.,1.); }
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
@@ -22,36 +22,39 @@ vec3 lit(vec3 alb, vec3 p, vec3 n, float sh, float wrap){
   float vis=clamp(g.x+dot(g.yzw,n),0.,1.); vec3 amb=mix(uHor,uZen,.45)*vis*1.05;
   vec3 bounce=(uSunCol*max(uSun.y,0.)*.16+uHor*.12)*(1.-vis)*(.35+.65*g.x*2.);
   return alb*(uSunCol*d*sh+amb+bounce+uNight*lampAt(p,n)+uFire*vis*max(dot(n,normalize(uFireP-p))*.75+.25,0.)); }
+// snow lies where the surface points up and the sky is open above it
+float snowAt(vec3 p, vec3 n){ if(uSnow<.01) return 0.; vec4 g=skyGrid(p+vec3(0.,.8,0.)); float open=smoothstep(.5,.82,g.x+g.z); return smoothstep(1.02-uSnow*.75,1.25-uSnow*.75,n.y*.62+.42*noise(p.xz*.8)+.16*noise(p.xz*4.))*open; }
 vec3 fogged(vec3 c, vec3 p){ vec3 d=p-uCam; float l=length(d); float f=1.-exp(-l*uFog); return mix(c,skyCol(normalize(vec3(d.x,max(d.y,.0),d.z)))*.96,f*f*.55+f*.45); }
 `;
 const vHead = /* glsl */`
-in vec4 c0, m0; in vec2 t0; out vec3 wp, wn; out vec2 vuv; out vec4 vc; flat out vec4 vm; uniform float uTime;
+in vec4 c0, m0; in vec2 t0; out vec3 wp, wn, wq; out vec2 vuv; out vec4 vc; flat out vec4 vm; uniform float uTime;
 vec3 place(inout vec3 n){ mat4 M=modelMatrix;
   #ifdef USE_INSTANCING
   M=M*instanceMatrix;
   #endif
   vec3 sc=vec3(dot(M[0].xyz,M[0].xyz),dot(M[1].xyz,M[1].xyz),dot(M[2].xyz,M[2].xyz)); n=normalize(mat3(M)*(normal/sc)); return (M*vec4(position,1.)).xyz; }
 `;
-export const solidV = vHead + `void main(){ vec3 n; wp=place(n); wn=n; vuv=t0/4096.; vc=c0; vm=m0*255.;
+export const solidV = vHead + `void main(){ vec3 n; wp=place(n); wq=wp; wn=n; vuv=t0/4096.; vc=c0; vm=m0*255.;
   #ifdef LEAF
   float w=.012*(1.+position.y*.0006); wp.xz+=w*vec2(sin(uTime*1.7+wp.x*2.1+wp.y),cos(uTime*1.3+wp.z*2.3+wp.y));
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`;
 export const solidF = common + /* glsl */`
-in vec3 wp, wn; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DArray uNear, uFar, uLeaf; out vec4 o;
+in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DArray uNear, uFar, uLeaf; out vec4 o;
 void main(){
   if(wp.y<uClip) discard;
   if(wp.x<-180.&&wp.x>-206.&&wp.y>-.045&&wp.y<2.4&&abs(dot(wp.xz-vec2(-192.6,56.2),vec2(.616,-.788)))<1.9) discard; // an opening in the hedges and the fence where the mapped path crosses
   vec3 V=normalize(uCam-wp), gn=normalize(cross(dFdx(wp),dFdy(wp))); if(dot(gn,V)<0.) gn=-gn;
   vec3 n=normalize(wn), alb=vc.rgb*vc.rgb; float ro=vc.a, me=vm.z/255., a=1.; vec3 em=vec3(0);
   #ifdef LEAF
+    vec3 cl=floor(wq*vec3(3.1,2.7,3.1)); float lh=hash(cl.xz+cl.y*17.3); if(uSeason.z>.01&&lh<uSeason.z*mix(.35,1.,smoothstep(1.2,2.6,wq.y))) discard;
     vec4 t=texture(uLeaf,vec3(vuv,vm.x)); float lod=max(0.,log2(max(length(dFdx(vuv)),length(dFdy(vuv)))*512.)); a=t.a*(1.+lod*.22);
     #ifdef DEPTH
       if(a<.5) discard; o=vec4(1); return;
     #endif
     a=clamp((a-.5)/max(fwidth(a),1e-4)+.5,0.,1.); if(a<.05) discard;
-    alb=t.rgb*vec3(.72,.7,.6); if(dot(n,V)<-.3) n=normalize(n+V*.6);
-    float nl=dot(n,uSun), sh=shadowOf(wp,n,.3); vec3 c=lit(alb,wp,n,sh,.55);
+    alb=t.rgb*vec3(.72,.7,.6); { float L=dot(alb,vec3(.3,.6,.1)), q=noise(wq.xz*.09+wq.y*.05)*.7+hash(cl.zx+cl.y*3.1)*.4; vec3 au=L*mix(vec3(2.6,.62,.12),vec3(2.3,1.45,.16),smoothstep(.3,.75,q)); alb=mix(alb,au,uSeason.x*(.72+.28*q)); alb=mix(alb,L*vec3(1.75,1.02,.5),uSeason.y*.85); alb*=mix(vec3(1.),vec3(1.25,1.3,.8),uSeason.w); } if(dot(n,V)<-.3) n=normalize(n+V*.6);
+    float nl=dot(n,uSun), sh=shadowOf(wp,n,.3); if(uSnow>.01) alb=mix(alb,vec3(.8,.84,.9),.62*uSnow*smoothstep(.45,.8,noise(wq.xz*7.+wq.y*5.)*.6+.4*max(n.y,0.))); vec3 c=lit(alb,wp,n,sh,.55);
     c+=alb*vec3(1.1,1.25,.45)*uSunCol*sh*.5*pow(max(dot(-V,uSun),0.),3.); o=vec4(fogged(c,wp),a);
   #else
     #ifdef DEPTH
@@ -72,11 +75,15 @@ void main(){
       alb*=k; }
     #endif
     if(vm.x<200.&&n.y>.7) alb*=.93+.14*noise(wp.xz*.35)*noise(wp.xz*1.7+9.);
+    bool win=vm.y>.5&&vm.y<3.6;
+    if(uSeason.x>.01&&n.y>.8&&wp.y<3.&&dist<70.&&!win){ vec2 c=floor(wp.xz*8.); float h=hash(c), w=noise(wp.xz*.22); if(h>1.-.16*uSeason.x*smoothstep(.25,.8,w)) alb=mix(alb,mix(vec3(.36,.1,.02),vec3(.42,.25,.03),hash(c+9.)),(1.-smoothstep(25.,70.,dist))*step(length(fract(wp.xz*8.)-.5),.42)); }
+    if(uWet>.01&&n.y>.6&&!win){ float pd=smoothstep(.52,.66,noise(wp.xz*.42)+.12*noise(wp.xz*3.))*step(.97,n.y); alb*=1.-.42*uWet; ro=mix(ro,mix(.38,.05,pd),uWet); }
+    if(!win){ float s=snowAt(wp,n); alb=mix(alb,vec3(.8,.84,.9),s*.94); ro=mix(ro,.9,s); me*=1.-s; }
     vec3 R=reflect(-V,n); float fr=pow(1.-max(dot(n,V),0.),5.);
     float ndl=dot(n,uSun), sh=ndl>0.?shadowOf(wp,n,ndl):0.;
     vec4 g=skyGrid(wp+n*1.3+R*2.); float open=clamp((g.x+dot(g.yzw,R))*1.15,0.,1.);
     vec3 env=mix(uHor*.22+uSunCol*.02,skyCol(R),R.y>0.?open:0.);
-    if(vm.y>3.5){ vec3 an=abs(gn); vec2 q=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy); vec4 a1=texture(uLeaf,vec3(q*1.9,7.)), a2=texture(uLeaf,vec3(q.yx*2.3+.37,7.)); vec3 lf=mix(vec3(.014,.03,.008),a2.rgb*.42,step(.4,a2.a)); lf=mix(lf,a1.rgb*.66,step(.4,a1.a)); float s2=shadowOf(wp,n,.4); o=vec4(fogged(lit(lf,wp,n,s2,.4),wp),1.); }
+    if(vm.y>3.5){ vec3 an=abs(gn); vec2 q=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy); vec4 a1=texture(uLeaf,vec3(q*1.9,7.)), a2=texture(uLeaf,vec3(q.yx*2.3+.37,7.)); vec3 lf0=mix(vec3(.014,.03,.008),a2.rgb*.42,step(.4,a2.a)); vec3 lf=mix(lf0,a1.rgb*.66,step(.4,a1.a)); { float L=dot(lf,vec3(.3,.6,.1)); lf=mix(lf,L*vec3(2.3,.95,.14),uSeason.x*.8); lf=mix(lf,L*vec3(1.5,.95,.5),uSeason.y*.85); lf=mix(lf,vec3(.8,.84,.9),.45*snowAt(wp,n)); } float s2=shadowOf(wp,n,.4); o=vec4(fogged(lit(lf,wp,n,s2,.4),wp),1.); }
     else if(vm.y>.5){
       float id=vm.w, pick=fract(id*.6180339+.37); float dayGlass=mix(.17,.8,fr);
       if(vm.y>1.5){ float s=abs(n.x)>.5?wp.z:wp.x; float f=vm.y<2.5?.86+.14*sin(s*34.+2.*sin(s*9.)):.9+.1*step(.12,fract(wp.y*18.)); alb*=f*.55; } else alb*=.55;
@@ -116,10 +123,10 @@ export const skyV = `out vec3 vd; void main(){ vd=position; vec4 p=projectionMat
 export const skyF = common + /* glsl */`
 in vec3 vd; out vec4 o; float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s; }
 void main(){ vec3 d=normalize(vd); vec3 c=skyCol(d);
-  if(d.y>.01){ vec2 p=d.xz/(d.y+.12)*1.1+uTime*.002; float f=fbm(p*vec2(1.,1.7)), e=fbm(p*vec2(1.,1.7)+uSun.xz*.12); float m=smoothstep(.5,.78,f)*smoothstep(.01,.16,d.y);
-    vec3 cl=uHor*.75+uSunCol*(.17+.35*clamp((f-e)*4.+.35,0.,1.))*max(smoothstep(-.1,.15,uSun.y),0.); c=mix(c,cl,m*.8); }
-  float s=dot(d,uSun); c+=uSunCol*8.*smoothstep(.99993,.99997,s);
-  if(uNight>.01&&d.y>0.){ vec2 q=d.xz/(1.+d.y)*260.; float h=hash(floor(q)); c+=uNight*.5*step(.9965,h)*smoothstep(.45,.0,length(fract(q)-.5))*d.y; }
+  if(d.y>.01){ vec2 p=d.xz/(d.y+.12)*1.1+uTime*.002; float f=fbm(p*vec2(1.,1.7)), e=fbm(p*vec2(1.,1.7)+uSun.xz*.12); float m=smoothstep(.5-.5*uCloud,.78-.4*uCloud,f)*smoothstep(.01,.16,d.y);
+    vec3 cl=uHor*.75+uSunCol*(.17+.35*clamp((f-e)*4.+.35,0.,1.))*max(smoothstep(-.1,.15,uSun.y),0.); c=mix(c,mix(cl,uHor*(.62+.42*f),uCloud),m*mix(.8,.95,uCloud)); }
+  float s=dot(d,uSun); c+=uSunCol*8.*(1.-uCloud)*smoothstep(.99993,.99997,s);
+  if(uNight>.01&&d.y>0.&&uCloud<.75){ vec2 q=d.xz/(1.+d.y)*260.; float h=hash(floor(q)); c+=uNight*.5*step(.9965,h)*smoothstep(.45,.0,length(fract(q)-.5))*d.y; }
   o=vec4(c,1.);
   #ifdef TONE_MAPPING
   o.rgb=look(toneMapping(o.rgb));
@@ -137,7 +144,7 @@ void main(){ vec2 c=floor(uCam.xz/uStep)+cell; float r=h1(c),r2=h1(c+71.3),r3=h1
   float H=(.03+.045*r2)*k; vec3 v=vec3(p.x,y-.012,p.y); v.xz+=dir*position.x*(.7+.6*r); v.y+=position.y*H; float bend=position.y*position.y; v.xz+=bend*H*(vec2(r-.5,r3-.5)*1.3+.25*vec2(sin(uTime*1.6+p.x*.8),cos(uTime*1.2+p.y*.9)));
   if(k<.02) v=vec3(0,-99,0); wp=v; hh=position.y; tone=r3; gl_Position=projectionMatrix*viewMatrix*vec4(v,1.); }`;
 export const grassF = common + /* glsl */`
-in vec3 wp; in float hh, tone; out vec4 o; void main(){ vec3 alb=mix(vec3(.055,.085,.018),vec3(.12,.165,.04),hh)*(.75+.5*tone); alb=mix(alb,vec3(.2,.18,.07),step(.93,tone)*.6);
+in vec3 wp; in float hh, tone; out vec4 o; void main(){ if(tone<uSnow*.85) discard; vec3 alb=mix(vec3(.055,.085,.018),vec3(.12,.165,.04),hh)*(.75+.5*tone); alb=mix(alb,vec3(.2,.18,.07),step(.93,tone)*.6); alb=mix(alb,vec3(.13,.115,.045),uSeason.y*.45+uSeason.x*.25); alb=mix(alb,vec3(.8,.84,.9),uSnow*.6*hh);
   float sh=shadowOf(wp,vec3(0,1,0),.7); vec3 c=lit(alb,wp,vec3(0,1,0),sh,.3); o=vec4(fogged(c,wp),1.);
   #ifdef TONE_MAPPING
   o.rgb=look(toneMapping(o.rgb));
