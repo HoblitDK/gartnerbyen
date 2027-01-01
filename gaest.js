@@ -1,10 +1,10 @@
 // The light page for guests: no 3D, under half a megabyte. Everything about the trip lies after the # in the link, and that part is never sent to a server.
 // #d=x_z (the door), a=Street_12 (only addresses and places we know are shown), n=a short note from the host. Without d the host makes the link here.
-import { en, setEn, store } from './lang.js?v=1798772850';
-import { useGrid, field, route } from './nav.js?v=1798772850';
-import { turns } from './turns.js?v=1798772850';
-import { PARKS, CHARGE, GUEST, stand } from './charge.js?v=1798772850';
-import { POI } from './poi.js?v=1798772850';
+import { en, setEn, store } from './lang.js?v=1798774202';
+import { useGrid, field, route } from './nav.js?v=1798774202';
+import { turns } from './turns.js?v=1798774202';
+import { PARKS, CHARGE, GUEST, stand } from './charge.js?v=1798774202';
+import { POI } from './poi.js?v=1798774202';
 const $ = i => document.getElementById(i), L = (d, e) => en ? e : d, E = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x) e.textContent = x; return e; }, SITE = 'https://hoblitdk.github.io/gartnerbyen/', NX = 1320, NZ = 1150;
 const ICON = { car: 'M4 16v-4l2-5h12l2 5v4M4 12h16M4 16h16v2H4zM7 15h.01M17 15h.01', tram: 'M7 4h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM5 11h14M9 14h.01M15 14h.01M8 17l-2 3M16 17l2 3', walk: 'M13 5h.01M12 9l-3 3v3M12 9l1 5 3 3v4M12 9l3 3h3M12 15l-3 6' };
 const clean = s => (s || '').replace(/(https?:|www\.)\S*/gi, '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 80);

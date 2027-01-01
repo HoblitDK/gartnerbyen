@@ -1,6 +1,6 @@
 // The view from a floor: choose an address, a floor and a side of the house, and stand there looking out. One can only look outwards, never in at anyone.
 // data/houses.json: [floors, addresses, outline x, z ...] for the 48 houses in Gartnerbyen. Which flat lies where is not known, so the visitor chooses the side.
-import { en } from './lang.js?v=1798772850';
+import { en } from './lang.js?v=1798774202';
 const L = (d, e) => en ? e : d; let H = null; const load = async () => H ||= fetch('data/houses.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).catch(e => { H = null; throw e; });
 const inside = (x, z, P) => { let r = false; for (let i = 0, n = P.length, j = n-2; i < n; j = i, i += 2) if ((P[i+1] > z) !== (P[j+1] > z) && x < (P[j]-P[i])*(z-P[i+1])/(P[j+1]-P[i+1])+P[i]) r = !r; return r; };
 export const homes = async () => new Set((await load()).flatMap(h => h[1])); // the addresses that have a view

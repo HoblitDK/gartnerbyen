@@ -1,5 +1,5 @@
 // The view while you are on the way somewhere, like a navigation system: the next turn at the top, time and metres left at the bottom, and a round map that turns with you.
-import { t, en } from './lang.js?v=1798772850';
+import { t, en } from './lang.js?v=1798774202';
 const A = { up: 'M17 30V6M8 15l9-9 9 9', right: 'M9 30V17a5 5 0 0 1 5-5h13M20 5l7 7-7 7', left: 'M25 30V17a5 5 0 0 0-5-5H7M14 5l-7 7 7 7', back: 'M10 30V13a7 7 0 0 1 14 0v11M17 18l7 7 7-7', flag: 'M9 30V5M9 6h16l-4 6 4 6H9' };
 // the arrow of a turn is soft, square or sharp, as on a navigation system
 const bent = d => d === 90 ? 'M9 30V17a5 5 0 0 1 5-5h13M20 5l7 7-7 7' : d === -90 ? 'M25 30V17a5 5 0 0 0-5-5H7M14 5l-7 7 7 7' : (d => Math.abs(d) > 90 ? d > 0 ? 'M9 30V10q0-4 3-1l14 14M26 13v10H16' : 'M25 30V10q0-4-3-1L8 23M8 13v10h10' : d > 0 ? 'M12 31V22q0-3 2-5L26 6M16 6h10v10' : 'M22 31V22q0-3-2-5L8 6M18 6H8v10')(d);
