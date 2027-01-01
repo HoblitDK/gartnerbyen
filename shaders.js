@@ -43,7 +43,9 @@ export const solidF = common + /* glsl */`
 in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DArray uNear, uFar, uLeaf; out vec4 o;
 void main(){
   if(wp.y<uClip) discard;
+  #if !defined(CAR)&&!defined(FREE)
   if(wp.x<-180.&&wp.x>-206.&&wp.y>-.045&&wp.y<2.4&&abs(dot(wp.xz-vec2(-192.6,56.2),vec2(.616,-.788)))<1.9) discard; // an opening in the hedges and the fence where the mapped path crosses
+  #endif
   vec3 V=normalize(uCam-wp), gn=normalize(cross(dFdx(wp),dFdy(wp))); if(dot(gn,V)<0.) gn=-gn;
   vec3 n=normalize(wn), alb=vc.rgb*vc.rgb; float ro=vc.a, me=vm.z/255., a=1.; vec3 em=vec3(0);
   #ifdef LEAF
@@ -62,6 +64,7 @@ void main(){
     #endif
     if(dot(n,gn)<0.) n=-n;
     if(vm.x<63.5) alb=texture(uNear,vec3(vuv,vm.x)).rgb; else if(vm.x<200.) alb=texture(uFar,vec3(vuv,vm.x-64.)).rgb;
+    /*CAR*/
     float dist=length(uCam-wp);
     #ifdef TOWN
     // the town has plain colours: grass, gravel, asphalt, brick and roof tiles are laid over them here, from the pictures the rest of the model uses
@@ -95,6 +98,9 @@ void main(){
     vec3 H=normalize(V+uSun); float a2=max(ro*ro,.02); a2*=a2; float nh=max(dot(n,H),0.), dd=nh*nh*(a2-1.)+1.; float D=a2/(3.1416*dd*dd);
     vec3 F=f0+(1.-f0)*fr*(1.-ro); c+=uSunCol*sh*max(ndl,0.)*min(D,12.)*F*.25;
     vec3 blur=mix(env,(mix(uHor,uZen,.4))*open,ro); c+=blur*F*(1.-ro*.75);
+    #ifdef CAR
+      { vec3 cr=mix(vec3(.055,.06,.065)*(.3+uZen+uSunCol*.12*max(uSun.y,0.)),skyCol(vec3(R.x,max(R.y,.02),R.z)),smoothstep(-.03,.03,R.y)*(.25+.75*open)); cr*=mix(.55,1.,smoothstep(.0,.35,abs(R.y))); c*=1.-.25*coat*fr; c+=coat*(.045+.8*fr)*cr*(1.-uSnow*.4); float cd=pow(max(dot(R,uSun),0.),420.); c+=coat*uSunCol*sh*cd*1.6; if(glow>0.) c+=glow*(.15+uNight)*vec3(2.2,2.1,1.9); else c+=-glow*(.1+uNight)*vec3(1.6,.05,.03); }
+    #endif
     #ifdef GLASS
       a=mix(clamp(vm.w/255.,.12,.8),.85,fr); c=lit(alb,wp,n,sh,.5)*.6+env*mix(.1,.8,fr);
     #endif

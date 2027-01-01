@@ -1,6 +1,6 @@
 // The card "Bus, letbane og taxi": the next departures by the timetable, from data/transit.json (Rejseplanen, CC BY 4.0; made by build/make_transit.py).
 // It always goes by the real time in Odense, never by the slider for the time of day. Delays are not known here, so there is a link to the live board.
-import { en, t } from './lang.js?v=1798760086';
+import { en, t } from './lang.js?v=1798761878';
 const live = n => 'https://www.rejseplan.dk/bin/stboard.exe/mn?L=vs_rp4&boardType=dep&input='+n+'&ml=m&productsFilter=1111111111111111&protocol=https%3A&selectDate=today&start=yes&time=now';
 // id: the place in poi.js that has the route. at: which stop in the file, side: its number there
 export const STOPS = { tram: { n: 'Bolbro', at: 'tram', sides: [[8608704, ['mod centrum og SDU', 'towards the city and SDU']], [8608754, ['mod Tarup', 'towards Tarup']]], live: 8608704, each: 2 },
@@ -8,7 +8,7 @@ export const STOPS = { tram: { n: 'Bolbro', at: 'tram', sides: [[8608704, ['mod 
   pma: { n: 'Prinsesse Maries Allé', at: 'pma', sides: [[461092700], [461096500]], live: 461092700, each: 2, out: true } };
 const TAXI = [['Dantaxi', '48 48 48 48', 'https://dantaxi.dk/bestil-taxa-nu/'], ['Odense Taxa', '66 15 44 15', 'https://taxasyd.dk/beregn-din-pris/'], ['Odense Mini Taxi', '66 12 27 12', 'https://odenseminitaxi.dk/']];
 let data = null, asked = null; const L = a => a[en ? 1 : 0];
-export const getTransit = () => asked ||= fetch('data/transit.json?v=1.2').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => data = d).catch(e => { asked = null; throw e; });
+export const getTransit = () => asked ||= fetch('data/transit.json?v=1.3').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => data = d).catch(e => { asked = null; throw e; });
 const clock = m => String(Math.floor(m/60)).padStart(2, '0')+(en ? ':' : '.')+String(m%60).padStart(2, '0');
 // day number in the file and minutes after midnight, in Odense
 export function odenseDay(ms) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(ms)).map(x => [x.type, +x.value])), f = data.from.split('-').map(Number); return { day: Math.round((Date.UTC(p.year, p.month-1, p.day)-Date.UTC(f[0], f[1]-1, f[2]))/864e5), min: p.hour*60+p.minute+p.second/60 }; }
