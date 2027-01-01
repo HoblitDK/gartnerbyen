@@ -1,5 +1,5 @@
 // The view while you are on the way somewhere, like a navigation system: the next turn at the top, time and metres left at the bottom, and a round map that turns with you.
-import { t, en } from './lang.js?v=1798771460';
+import { t, en } from './lang.js?v=1798772850';
 const A = { up: 'M17 30V6M8 15l9-9 9 9', right: 'M9 30V17a5 5 0 0 1 5-5h13M20 5l7 7-7 7', left: 'M25 30V17a5 5 0 0 0-5-5H7M14 5l-7 7 7 7', back: 'M10 30V13a7 7 0 0 1 14 0v11M17 18l7 7 7-7', flag: 'M9 30V5M9 6h16l-4 6 4 6H9' };
 // the arrow of a turn is soft, square or sharp, as on a navigation system
 const bent = d => d === 90 ? 'M9 30V17a5 5 0 0 1 5-5h13M20 5l7 7-7 7' : d === -90 ? 'M25 30V17a5 5 0 0 0-5-5H7M14 5l-7 7 7 7' : (d => Math.abs(d) > 90 ? d > 0 ? 'M9 30V10q0-4 3-1l14 14M26 13v10H16' : 'M25 30V10q0-4-3-1L8 23M8 13v10h10' : d > 0 ? 'M12 31V22q0-3 2-5L26 6M16 6h10v10' : 'M22 31V22q0-3-2-5L8 6M18 6H8v10')(d);
@@ -24,7 +24,9 @@ export function makeNavi($, ahead, act) {
         if (then !== two+en) { then = two+en; $('nthen').hidden = !two; $('nthen').innerHTML = two ? '<span></span>'+svg(two) : ''; if (two) { $('nthen').firstChild.textContent = t('nvthen'); $('nthen').setAttribute('aria-label', t('nvthen')+' '+t(kind(n2))); } }
         // spoken only when the instruction is a new one
         const at = n ? d-n.d : 0, key = words+en; if (said !== key || Math.abs(at-saidAt) > 9) { said = key; put($('nsay'), words+(n && n.d > 6 ? ', '+near(n.d) : '')); } saidAt = at; }
-      put($('nT'), t('nvmin', Math.max(1, Math.round(d/(s.fly ? 800 : s.car ? 400 : 80))), far(d))); put($('nN'), (s.fly ? t('nvair')+' · ' : s.auto ? t('nvplay')+' · ' : s.loose ? t('nvloose')+' · ' : s.track ? t('nvtrack')+' · ' : t('nvplayp')+' · ')+s.name); $('nprog').firstChild.style.width = Math.round(100*(1-d/total))+'%';
+      const mins = Math.max(1, Math.round(d/(s.fly ? 800 : s.car ? 400 : 80))); put($('nT'), t('nvmin', mins, far(d)));
+      // while it follows you, the line below says when you are there, by the clock in Denmark
+      put($('nN'), (s.fly ? t('nvair')+' · ' : s.auto ? t('nvplay')+' · ' : s.loose ? t('nvloose')+' · ' : s.track ? t('nvat', new Date(Date.now()+mins*6e4).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Copenhagen' }).replace(':', en ? ':' : '.'))+' · ' : t('nvplayp')+' · ')+s.name); $('nprog').firstChild.style.width = Math.round(100*(1-d/total))+'%';
       if (play !== s.auto+''+en+s.loose) { play = s.auto+''+en+s.loose; $('nG').classList.toggle('me', !!s.loose); $('nG').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(s.loose ? 'M21 3 3 10.500l7.500 3L13.500 21Z' : s.auto ? 'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z' : 'M8 5v14l11-7Z')+'"/></svg>'; $('nG').setAttribute('aria-label', t(s.loose ? 'nvme' : s.auto ? 'pause' : 'resume')); }
       $('nG').hidden = !!s.track || !!s.finding; $('nabout').hidden = !s.card; $('nstep').hidden = s.fly || s.car; const f = !!(s.track || s.loose); if ($('mF').getAttribute('aria-checked') !== f+'') { $('mF').setAttribute('aria-checked', f); $('mV').setAttribute('aria-checked', !f); } $('mF').classList.toggle('loose', !!s.loose); put($('mF').lastElementChild, t(s.finding ? 'wayfind' : 'waygps')); put($('nfly2').lastElementChild, t(s.fly ? s.car ? 'drive' : 'go' : 'gofly')); },
     // the round map: called for every picture
