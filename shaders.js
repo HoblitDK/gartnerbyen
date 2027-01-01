@@ -64,6 +64,7 @@ void main(){
     #endif
     if(dot(n,gn)<0.) n=-n;
     if(vm.x<63.5) alb=texture(uNear,vec3(vuv,vm.x)).rgb; else if(vm.x<200.) alb=texture(uFar,vec3(vuv,vm.x-64.)).rgb;
+    if(vm.x>27.5&&vm.x<28.5) alb=min(alb*vec3(2.05,1.9,1.62)+.03,1.); // the main path in the park is light, warm gravel on photos
     /*CAR*/
     float dist=length(uCam-wp);
     #ifdef TOWN
