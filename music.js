@@ -1,6 +1,6 @@
 // Music on the way to Tinderbox: free tracks with a named artist, never the festival artists' own songs.
 // It sounds far away at first and opens up as you come closer. It starts only after a tap, and stops when the way is dropped.
-import { t, label } from './lang.js?v=1798805519';
+import { t, label } from './lang.js?v=1798808116';
 export const TRACKS = [
   { f: 'electricdreams', n: 'Electric Dreams', a: 'Scott Buckley', y: 2020, k: ['Synthwave', 'Synthwave'], u: 'electric-dreams', c: ['#ff4f8b', '#5b2bd6'] },
   { f: 'supernova', n: 'Supernova', a: 'Scott Buckley', k: ['Elektronisk pop', 'Electronic pop'], u: 'supernova', c: ['#ffb02e', '#d6296f'] },

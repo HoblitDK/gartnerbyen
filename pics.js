@@ -1,7 +1,7 @@
 // Waste in pictures, for those who do not read Danish: tap the thing, and see the bin it goes in. Used by the card on the page and by affald.html, which has no 3D. The answers are those of sort.js.
 // data/affald/ting.webp: the things, 128 px each, 8 across, in the order of N (ideas/tests/sheet.mjs). data/affald/*.png: the official Danish waste pictograms. They may be used freely about sorting waste, but their colours may not be changed.
-import { en } from './lang.js?v=1798805519';
-import { item, answer, name, BINS, NAMES, BIN_EN, STATION } from './sort.js?v=1798805519';
+import { en } from './lang.js?v=1798808116';
+import { item, answer, name, BINS, NAMES, BIN_EN, STATION } from './sort.js?v=1798808116';
 const L = (d, e) => en ? e : d, E = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x) e.textContent = x; return e; };
 const N = ['Pizzabakke', 'Juicekarton', 'Papkrus og to go-kop', 'Småt, rent pap', 'Papir', 'Avis', 'Brev og kuvert', 'Toiletrulle', 'Gavepapir', 'Bog', 'Konservesdåse', 'Syltetøjsglas', 'Porcelæn og keramik', 'Søm og skruer', 'Batterier', 'Glødepære', 'Plastflaske', 'Legetøj med elektronik', 'Mobiltelefon', 'Ledninger og opladere', 'Fjernsyn og skærm', 'CD og DVD', 'Rester af mad', 'Kaffegrums og teblade', 'Frugt og grønt', 'Kød, fisk og ben', 'Brød og kage', 'Potteplante', 'Grene, blade og græs', 'Juletræ', 'Tøj, der kan bruges', 'Sofa og lænestol', 'Træ og brædder, der har været inde', 'Vindue', 'Toilet og håndvask', 'Mursten, hele', 'Dæk', 'Computer og tastatur', 'Printer', 'Cykel', 'Plastpose', 'Spraydåse', 'Maling og kemikalier', 'Lysstofrør', 'Vaskemaskine', 'Køleskab og fryser', 'Bleer', 'Bilbatteri', 'Støvsuger', 'Mikrobølgeovn', 'Lampe', 'Glas og glasflaske', 'Mælkekarton'];
 // shown in this order: the kitchen first. The log of wood is left out, because it looks like garden waste

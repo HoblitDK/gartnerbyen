@@ -1,6 +1,6 @@
 // One line of headlines, local ones first and a few from Denmark and the world between them, at the very bottom: it rolls through, folds away and comes back every few minutes while no route or menu is open. Closed with the cross it stays away until the next visit. Headlines only, each with its source, and a click opens the article there.
 // The titles come from outside, so they are only ever set as text, and only links to www.odense.dk and www.dr.dk are kept. A job at GitHub fetches them every hour and keeps only the newest, without an archive.
-import { t, store } from './lang.js?v=1798805519';
+import { t, store } from './lang.js?v=1798808116';
 const HOST = { 'www.odense.dk': 'Odense', 'www.dr.dk': 'DR' };
 // two local headlines, then one from Denmark and one from the world, and so on. Headlines from DR are only shown for two days
 function mix(d, now) { const L = d.filter(x => x[3] === 'Odense').filter((x, i) => i < 3 || now-Date.parse(x[2]) < 14*864e5).slice(0, 5), D = d.filter(x => x[3] === 'DR' && now-Date.parse(x[2]) < 2*864e5), a = D.filter(x => x[4] !== 'world').slice(0, 2), b = D.filter(x => x[4] === 'world').slice(0, 2), o = L.splice(0, 2); while (L.length || a.length || b.length) o.push(...a.splice(0, 1), ...b.splice(0, 1), ...L.splice(0, 1)); return o; }
