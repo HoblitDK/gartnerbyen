@@ -1,7 +1,7 @@
 // Light: sun with two shadow pictures, sky light from a 3D grid, lamps from a map seen from above.
 export const common = /* glsl */`
 precision highp float; precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
-uniform vec3 uSun, uSunCol, uZen, uHor, uCam, uDusk; uniform float uNight, uTime, uClip, uFog;
+uniform vec3 uSun, uSunCol, uZen, uHor, uCam, uDusk; uniform float uNight, uTime, uClip, uFog, uHaze;
 uniform vec3 uFire, uFireP; uniform vec4 uSeason; uniform float uSnow, uWet, uCloud; uniform sampler3D uSky; uniform sampler2DShadow uShN, uShF; uniform mat4 uMN, uMF; uniform sampler2D uLamp, uLamp2;
 vec3 look(vec3 c){ c=pow(max(c,0.),vec3(1.22))*1.12; float l=dot(c,vec3(.2126,.7152,.0722)); return clamp(mix(vec3(l),c,1.22),0.,1.); }
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -24,7 +24,7 @@ vec3 lit(vec3 alb, vec3 p, vec3 n, float sh, float wrap){
   return alb*(uSunCol*d*sh+amb+bounce+uNight*lampAt(p,n)+uFire*vis*max(dot(n,normalize(uFireP-p))*.75+.25,0.)); }
 // snow lies where the surface points up and the sky is open above it
 float snowAt(vec3 p, vec3 n){ if(uSnow<.01) return 0.; vec4 g=skyGrid(p+vec3(0.,.8,0.)); float open=smoothstep(.5,.82,g.x+g.z); return smoothstep(1.02-uSnow*.75,1.25-uSnow*.75,n.y*.62+.42*noise(p.xz*.8)+.16*noise(p.xz*4.))*open; }
-vec3 fogged(vec3 c, vec3 p){ vec3 d=p-uCam; float l=length(d); float f=1.-exp(-l*uFog); return mix(c,skyCol(normalize(vec3(d.x,max(d.y,.0),d.z)))*.96,f*f*.55+f*.45); }
+vec3 fogged(vec3 c, vec3 p){ vec3 d=p-uCam; float l=length(d); float f=1.-exp(-l*uFog*uHaze); return mix(c,skyCol(normalize(vec3(d.x,max(d.y,.0),d.z)))*.96,f*f*.55+f*.45); }
 `;
 const vHead = /* glsl */`
 in vec4 c0, m0; in vec2 t0; out vec3 wp, wn, wq; out vec2 vuv; out vec4 vc; flat out vec4 vm; uniform float uTime;
@@ -40,7 +40,7 @@ export const solidV = vHead + `void main(){ vec3 n; wp=place(n); wq=wp; wn=n; vu
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`;
 export const solidF = common + /* glsl */`
-in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DArray uNear, uFar, uLeaf; out vec4 o;
+in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DArray uNear, uFar, uLeaf; uniform sampler2D uCity; uniform float uHasCity; out vec4 o;
 // small yellow-brown pavers, half a stone apart
   vec3 pavers(vec2 q,vec2 dx,vec2 dy,float w1,float w2){ vec2 b=q/vec2(.21,.105); b.x+=.5*mod(floor(b.y),2.); float w=max(length(dx),length(dy)), f=1.-smoothstep(.012,.06,w); vec2 e=min(fract(b),1.-fract(b))*vec2(.21,.105); float j=smoothstep(.002,.007+w*.5,min(e.x,e.y)); return vec3(mix(.94,(.55+.45*j)*(.82+.34*noise(floor(b)*.73+7.)),f)*(.88+.16*w2+.1*w1)); }
   void main(){
@@ -81,6 +81,9 @@ in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DA
       else if(up<.3&&abs(n.y)<.3&&WALLS){ vec2 h=normalize(vec2(-n.z,n.x)+1e-5); float u=dot(q,h); vec2 g1=vec2(dot(px.xz,h),px.y), g2=vec2(dot(py.xz,h),py.y); if(dist<260.&&max(alb.r,alb.g)>.03){ float c=.3; vec3 t=textureGrad(uNear,vec3(vec2(u,wp.y)*c,red||alb.r>alb.b*1.35?ORANGE:WHITE),g1*c,g2*c).rgb; float m=red||alb.r>alb.b*1.35?dot(t/vec3(.288,.091,.049),vec3(.4,.4,.2)):dot(t/vec3(.398,.372,.314),vec3(.34)); k=vec3(mix(1.,m,fa*(red?1.:.8))); } k*=(.9+.14*noise(vec2(u*.35,wp.y*.5)))*(.82+.18*smoothstep(-.1,.7,wp.y)); }
       else if(!WALLS){ k=vec3((.7+.5*noise(vec2((wp.x+wp.z)*5.,wp.y*.7)))*(.82+.3*noise(wp.xz*.9+wp.y))); k=mix(k,k*vec3(1.05,.85,.7),smoothstep(.55,.85,noise(vec2((wp.x-wp.z)*2.3,wp.y*1.3)))*.7); }
       else if(up>=.3&&up<.985&&WALLS){ vec2 h=normalize(n.xz+1e-5); float dn=dot(q,h)/max(up,.3), ac=dot(q,vec2(-h.y,h.x)); float f2=1.-smoothstep(18.,75.,dist), row=fract(dn*2.9), col=fract(ac*4.2); k=vec3(mix(1.,(.72+.36*smoothstep(0.,.35,row))*(.84+.22*sin(col*6.283)),f2*(red?1.:.55))*(.86+.24*noise(vec2(floor(ac*4.2),floor(dn*2.9))*.7)*mix(.6,1.,f2)+.08*w2)); }
+      if(uHasCity>.5&&WALLS&&up>.9&&wp.y<4.&&(green||alb.r>alb.b*1.15&&alb.r<.05)){ vec2 e=max(abs(wp.xz-vec2(55.,80.))-vec2(295.,210.),0.); float m=smoothstep(40.,260.,length(e)); vec3 s=texture(uCity,wp.xz/15600.+.5).rgb; s*=s*1.12; alb=mix(alb,green?s:mix(s,vec3(.03,.035,.016),.35),m*.9); k=mix(k,vec3(clamp(dot(k,vec3(.33)),.6,1.3)),m*.8); }
+      // rows of windows on the houses that have none in the model
+      if(uHasCity>.5&&WALLS&&up<.3&&length(wp.xz)>560.&&wp.y>.6&&wp.y<45.){ vec2 h=normalize(vec2(-n.z,n.x)+1e-5); float u=dot(wp.xz,h), v=wp.y-.9, x=fract(u/2.5), y=fract(v/2.9), w=max(length(vec2(dot(px.xz,h),dot(py.xz,h)))/2.5,length(vec2(px.y,py.y))/2.9), f=1.-smoothstep(.22,.6,w), id=hash(vec2(floor(u/2.5),floor(v/2.9))+floor(wp.xz*.02)); float pane=mix(.15,step(.25,x)*step(x,.7)*step(.2,y)*step(y,.66)*step(.15,id),f); alb*=1.-pane*.66; em+=uNight*pane*vec3(1.,.66,.34)*mix(.2,step(.62,fract(id*7.13))*.75,f); }
       alb*=k; }
     #endif
     if(vm.x<200.&&n.y>.7) alb*=.93+.14*noise(wp.xz*.35)*noise(wp.xz*1.7+9.);
@@ -110,7 +113,7 @@ in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DA
     #ifdef GLASS
       a=mix(clamp(vm.w/255.,.12,.8),.85,fr); c=lit(alb,wp,n,sh,.5)*.6+env*mix(.1,.8,fr);
     #endif
-    if(vm.w>.5&&vm.y<.5&&vm.x>200.) c+=uNight*vec3(1.,.75,.45)*1.6*step(.3,dot(alb,vec3(.33)));
+    c+=em; if(vm.w>.5&&vm.y<.5&&vm.x>200.) c+=uNight*vec3(1.,.75,.45)*1.6*step(.3,dot(alb,vec3(.33)));
     if(uNight>.01&&wp.y>2.&&wp.y<9.&&vm.w<.5&&length(wp.xz-vec2(-138.,287.))<19.&&alb.r>.08&&alb.g<.01&&abs(n.y)<.2) c+=uNight*vec3(.95,.025,.01); // the red lamps of the traffic lights
     o=vec4(fogged(c,wp),a); }
   #endif
