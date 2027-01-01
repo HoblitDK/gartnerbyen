@@ -1,27 +1,28 @@
 import * as THREE from './three.module.min.js';
 import { MeshoptDecoder } from './meshopt_decoder.mjs';
-import * as S from './shaders.js?v=1798761878';
-import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798761878';
-import { STOPS, getTransit, transitCard, board, liveLink } from './transit.js?v=1798761878';
-import { KINDS, carGeo, shadeGeo, shadeV, shadeF, carV, carHead, carBody as carPaint } from './cars.js?v=1798761878';
-import { tidy } from './tidy.js?v=1798761878';
-import { makeGrid, field, route } from './nav.js?v=1798761878';
-import { plantWest } from './west.js?v=1798761878';
-import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798761878';
-import { PRIVATE } from './nav.js?v=1798761878';
-import { makeRoads, driveField, driveRoute } from './drive.js?v=1798761878';
-import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798761878';
-import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798761878';
-import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798761878';
-import { loadFest, buildFest, pruneBoxes } from './fest.js?v=1798761878';
-import { makeMusic } from './music.js?v=1798761878';
-import { festCard } from './festcard.js?v=1798761878';
-import { POI, NEARBY } from './poi.js?v=1798761878';
-import { buildSigns } from './signs.js?v=1798761878';
-import { makeNews } from './news.js?v=1798761878';
-import { together, newRoom, okRoom } from './together.js?v=1798761878';
-import { makeFire } from './fire.js?v=1798761878';
-import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798761878';
+import * as S from './shaders.js?v=1798762450';
+import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798762450';
+import { STOPS, getTransit, transitCard, board, liveLink } from './transit.js?v=1798762450';
+import { KINDS, carGeo, shadeGeo, shadeV, shadeF, carV, carHead, carBody as carPaint } from './cars.js?v=1798762450';
+import { tidy } from './tidy.js?v=1798762450';
+import { makeGrid, field, route } from './nav.js?v=1798762450';
+import { plantWest } from './west.js?v=1798762450';
+import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798762450';
+import { PRIVATE } from './nav.js?v=1798762450';
+import { makeRoads, driveField, driveRoute } from './drive.js?v=1798762450';
+import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798762450';
+import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798762450';
+import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798762450';
+import { loadFest, buildFest, pruneBoxes } from './fest.js?v=1798762450';
+import { makeMusic } from './music.js?v=1798762450';
+import { festCard } from './festcard.js?v=1798762450';
+import { POI, NEARBY } from './poi.js?v=1798762450';
+import { buildSigns } from './signs.js?v=1798762450';
+import { makeNavi } from './navi.js?v=1798762450';
+import { makeNews } from './news.js?v=1798762450';
+import { together, newRoom, okRoom } from './together.js?v=1798762450';
+import { makeFire } from './fire.js?v=1798762450';
+import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798762450';
 // a link opened from inside an app comes back with its place in ?h=, because the way out of the app has no room for a #
 { const h = new URLSearchParams(location.search).get('h'); if (h && /^[\w=&.,%:-]{1,200}$/.test(h)) history.replaceState(null, '', location.pathname+'#'+h); }
 const INAPP = /FBAN|FBAV|FB_IAB|FBIOS|Messenger/.test(navigator.userAgent) ? 'Facebook' : /Instagram/.test(navigator.userAgent) ? 'Instagram' : '';
@@ -196,7 +197,7 @@ pad.addEventListener('pointerdown', e => { pid = e.pointerId; pad.setPointerCapt
 let flyH = 34;
 // up or down in the middle of a route: go on the new way
 function swapFly() { const a = auto; setFly(!fly); if (a && aim) { findWay(); if (way && way.length >= AIM[aim].near) setAuto(true); } }
-function setFly(v) { if (v) { if (round) setAim(aim); setAuto(false); closeSort(); } else wayAt.set(1e9, 0, 0); fly = v; $('fly').setAttribute('aria-pressed', v); label($('fly'), v ? 'land' : 'fly', v ? 'walk' : 'fly'); $('lift').hidden = !v; if (v) { pos.y += 18; pitch = -.3; } else { const [x, z] = landing(pos.x, pos.z); pos.x = x; pos.z = z; pitch = 0; } goal = null; }
+function setFly(v) { if (v) { $('hint').hidden = true; if (round) setAim(aim); setAuto(false); closeSort(); } else wayAt.set(1e9, 0, 0); fly = v; $('fly').setAttribute('aria-pressed', v); label($('fly'), v ? 'land' : 'fly', v ? 'walk' : 'fly'); $('lift').hidden = !v; if (v) { pos.y += 18; pitch = -.3; } else { const [x, z] = landing(pos.x, pos.z); pos.x = x; pos.z = z; pitch = 0; } goal = null; }
 $('fly').onclick = () => swapFly(); $('run').onclick = () => { run = !run; $('run').setAttribute('aria-pressed', run); };
 for (const [id, v] of [['up', 1], ['down', -1]]) { $(id).addEventListener('pointerdown', e => { lift = v; $(id).setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) $(id).addEventListener(n, () => lift = 0); }
 // the time: the slider, or now, noon, or a little after sunset
@@ -272,7 +273,7 @@ function setAim(k) { round = null; if (carM) carM.visible = false; $('nrow').hid
 let showing = 0;
 function showWay() {
   const L = way.line, all = way.length, ms = all < 300 ? 4000 : 6000, t0 = performance.now(), me = showing = t0, draw = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms*.45; if (locked) document.exitPointerLock();
-  $('mcap').innerHTML = '<b></b><span></span>'; $('mcap').firstChild.textContent = aimName(); $('mcap').lastChild.textContent = t('soon', $('ntext').textContent); $('map').classList.add('big', 'show'); { const X = L.map(p => p[0]), Z = L.map(p => p[1]); fitMap(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)); }
+  $('mcap').innerHTML = '<b></b><span></span>'; $('mcap').firstChild.textContent = aimName(); $('mcap').lastChild.textContent = t('soon', $('ntext').textContent)+(fly || byCar(AIM[aim]) || away() ? '' : ' '+t('nvclock', new Date(realNow()+way.length/80*6e4).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Copenhagen' }).replace(':', '.'))); $('map').classList.add('big', 'show'); { const X = L.map(p => p[0]), Z = L.map(p => p[1]); fitMap(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)); }
   const f = () => { if (showing !== me) return; const t = performance.now()-t0; if (t > ms) return endShow(true); let left = all*Math.min(1, t/draw), P = [L[0]]; for (let i = 1; i < L.length && left > 0; i++) { const d = Math.hypot(L[i][0]-L[i-1][0], L[i][1]-L[i-1][1]), s = Math.min(1, left/Math.max(d, 1e-6)); P.push([L[i-1][0]+(L[i][0]-L[i-1][0])*s, L[i-1][1]+(L[i][1]-L[i-1][1])*s]); left -= d; } if (t < draw+200) mapLine(P); requestAnimationFrame(f); }; f();
 }
 function endShow(start) { showing = 0; showEnd = performance.now(); $('map').classList.remove('big', 'show'); setMap(1, 0, 0); if (way) mapLine(way.line); if (start && aim) { findWay(); setAuto(true); } }
@@ -306,8 +307,12 @@ function nextTurn(L) {
   for (let i = 2; i < n-3; i++) { let b = bend(i); if (Math.abs(b) < .66) continue; let at = i; for (let j = i+1; j < Math.min(n-3, i+6); j++) { const c = bend(j); if (c*b > 0 && Math.abs(c) > Math.abs(b)) { b = c; at = j; } } return { d: at, right: b > 0 }; }
   return null;
 }
+const navi = makeNavi($, nextTurn, { end: () => aim && setAim(aim), go: () => $('nauto').onclick(), whole: () => bigMap(true), about: () => $('ninfo').onclick(), send: () => $('nsend').onclick(), fly: () => { if (!fly) return $('nfly').onclick(); setFly(false); findWay(); setAuto(true); }, flat: () => setMap(1, 0, 0) });
+// true when the route goes the other way than you look
+const wrongWay = () => { const L = way.line; let k = 1; while (k < L.length-1 && Math.hypot(L[k][0]-pos.x, L[k][1]-pos.z) < 3) k++; return L[k] && !auto && Math.cos(Math.atan2(-(L[k][0]-pos.x), -(L[k][1]-pos.z))-yaw) < -.35; };
+function navShow() { navi.show(aim && way && !round && !showing && arrived !== aim && way.length >= nearNow() ? { aim, line: way.line, length: way.length, auto, fly, car: byCar(AIM[aim]), name: aimName(), card: !!CARD[aim], back: wrongWay(), yaw } : null); }
 function tell() {
-  if (!aim || !way) return; if (round) return roundCard(); const L = way.line, A = $('tarr'), N = $('nturn'), set = (k, a, d) => { A.style.display = ''; A.style.transform = `rotate(${a}deg)`; const s = d > 7 ? t('inm', t(k), Math.round(d/5)*5) : t(k); if (N.textContent !== s) N.textContent = s; };
+  navShow(); if (!aim || !way) return; if (round) return roundCard(); const L = way.line, A = $('tarr'), N = $('nturn'), set = (k, a, d) => { A.style.display = ''; A.style.transform = `rotate(${a}deg)`; const s = d > 7 ? t('inm', t(k), Math.round(d/5)*5) : t(k); if (N.textContent !== s) N.textContent = s; };
   if (way.length < nearNow()) { set('arrived', 0, 0); A.style.display = 'none'; return; }
   let k = 1; while (k < L.length-1 && Math.hypot(L[k][0]-pos.x, L[k][1]-pos.z) < 3) k++; const o = Math.atan2(-(L[k][0]-pos.x), -(L[k][1]-pos.z))-yaw; if (!auto && Math.cos(o) < -.35) return set('back', 180, 0);
   const n = nextTurn(L); if (n) set(n.right ? 'right' : 'left', n.right ? 90 : -90, n.d); else set('ahead', 0, 0);
@@ -399,7 +404,8 @@ let sorting = null; function openSort(k) { if (locked) document.exitPointerLock(
   else for (const [id, c, yes, no] of BINS) { const d = el('div', 'bin'); d.style.setProperty('--c', bands(c)); d.append(el('b', '', en ? NAMES[id]+' ('+BIN_EN[id][0].toLowerCase()+')' : NAMES[id]), el('span', '', en ? BIN_EN[id][1] : yes), el('i', '', t('notin', en ? BIN_EN[id][2] : no))); L.append(d); }
   $('sorts').innerHTML = t(yard ? 'signs' : 'label')+t('source')+'<a href="https://www.odenserenovation.dk/sorteringsguide/" target="_blank" rel="noopener">'+t('guide')+'</a>.'; $('sort').hidden = false; $('sort').scrollTop = 0; }
 const closeSort = () => { $('charge').hidden = true; $('chargeb').textContent = ''; $('sort').hidden = true; $('sortq').blur(); };
-$('sortx').onclick = $('chargex').onclick = closeSort;
+// closing the card at the end of a trip also ends the trip
+$('sortx').onclick = $('chargex').onclick = () => { closeSort(); if (aim && arrived === aim && !round && !reading && aim !== 'friend') setAim(aim); };
 // ---------- charging points: the three places, and the operator's own page for each post, shown live ----------
 let chargeAt = 0, panel = '';
 function chargeTo(i) { if (aim === 'charge') setAim('charge'); const c = AIM.charge; c.at = i; c.goals = i == null ? null : [near(...stand(CHARGE[i]))]; c.field = null; setAim('charge'); }
@@ -499,7 +505,7 @@ function micBtn() { const b = $('nmic'), v = bud?.voice, on = !!v?.on; b.hidden 
 $('nmic').onclick = async () => { $('nmic').blur(); const v = bud?.voice; if (!v) return; if (v.on) return v.stop(); micBad = false; try { await v.start(); if (v.on) say(t('micsay'), 4000); } catch (e) { console.warn(e.name); say(t('micno'), 8000); } };
 function askJoin(id) { openMenu(false); if (locked) document.exitPointerLock(); if (budRoom) return budLink(); $('joind').textContent = t(id ? 'joinguest' : 'joinhost'); $('joinyes').textContent = t(id ? 'joinyes' : 'joinmake'); $('join').hidden = false; $('hint').hidden = true; $('joinyes').onclick = () => { $('join').hidden = true; startBud(id); }; }
 async function startBud(id) { budRoom = id || newRoom(); budBtn(); if (!id) budLink(); const mine = budRoom; try { const b = await together(budRoom, { THREE, scene, mat: MAT.f, carGroup: () => { const g = carBody(new THREE.Group()); g.rotation.y = Math.PI/2; return g; }, me: () => { const m = car?.on ? 1 : fly ? 2 : 0; return [pos.x, pos.y-eye, pos.z, m === 1 ? car.h : yaw].map(v => Math.round(v*100)/100).concat(m); }, changed: (n, on) => { say(t(on ? 'budin' : 'budout'), 3000); budBtn(); }, talk: () => { micBtn(); if (bud?.voice.bad && !micBad) { micBad = true; say(t('micbad'), 8000); } }, heard: () => say(t('micin'), 4000), real: on => say(t(on ? 'geoin' : 'geoend'), 6000),
-    first: async d => { if (!id || auto) return; if (d[2] > 288) await getFest().catch(() => {}); const [x, z] = near(d[0]-5*Math.sin(d[3]+.25), d[2]-5*Math.cos(d[3]+.25)); if (fly) setFly(false); pos.set(x, ground(x, z)+eye, z); yaw = Math.atan2(-(d[0]-x), -(d[2]-z)); pitch = 0; vel.set(0, 0); goal = null; lastA = [9, 9]; } }); if (budRoom !== mine) return b.leave(); bud = b; budT = performance.now(); } catch (e) { console.warn(e); if (budRoom === mine) { stopBud(); say(t('budfail')); } } }
+    full: () => say(t('budfull'), 9000), first: async d => { if (!id || auto) return; if (d[2] > 288) await getFest().catch(() => {}); const [x, z] = near(d[0]-5*Math.sin(d[3]+.25), d[2]-5*Math.cos(d[3]+.25)); if (fly) setFly(false); pos.set(x, ground(x, z)+eye, z); yaw = Math.atan2(-(d[0]-x), -(d[2]-z)); pitch = 0; vel.set(0, 0); goal = null; lastA = [9, 9]; } }); if (budRoom !== mine) return b.leave(); bud = b; budT = performance.now(); } catch (e) { console.warn(e); if (budRoom === mine) { stopBud(); say(t('budfail')); } } }
 function stopBud() { geoStop(true); budRoom = ''; bud?.leave(); bud = null; budT = 0; budBtn(); budMap(); realMap(); geoBtn(); }
 function budMap() { let i = 0; if (bud) for (const f of bud.who.values()) { const c = DOTS[i] ||= $('line').appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'circle')); c.setAttribute('cx', f.g.position.x); c.setAttribute('cy', f.g.position.z); c.setAttribute('r', $('mapg').getAttribute('r')); c.setAttribute('fill', '#2f7bff'); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', $('mapg').getAttribute('stroke-width')); c.removeAttribute('visibility'); i++; } for (; i < DOTS.length; i++) DOTS[i].setAttribute('visibility', 'hidden'); }
 function budTick(dt, now) { if (frames%20 === 0) musicTick(); palTick(now); if (!bud) return; bud.tick(dt, now, cam); if (frames%6 === 0) { budMap(); budBtn(); realMap(); } if (budT && now-budT > 15000) { budT = 0; if (!bud.on) say(t('budslow'), 9000); } }
@@ -513,11 +519,13 @@ function fireTick() { const left = fireBtn(); fire.distant(!calm && left < 6*360
 $('nfire').onclick = $('nfirem').onclick = e => { e.currentTarget.blur(); openMenu(false); if (fire.on) { fire.stop(); fireBtn(); } else fireShow(9e4, true); }; $('nloud').onclick = $('nloudm').onclick = e => { e.currentTarget.blur(); fire.sound(!fire.loud); fireBtn(); };
 // ---------- lake mirror ----------
 let mir, wl = -.42; const mc = new THREE.PerspectiveCamera(), refl = new THREE.Matrix4();
+// on a phone the mirror leaves out what is too small or too far away to be seen in the water
+function mirrorShy() { const o = []; for (const m of statics) if (m.visible && m.geometry?.boundingBox && m.userData.c !== 'w' && m.geometry.boundingBox.distanceToPoint(cam.position) > (m.userData.g === 'town' ? 400 : 150)) o.push(m); for (const l of libs) if (!l.plant || l.size < 3) for (const S of l.sets) if (S) for (const m of S) if (m.visible) o.push(m); return o; }
 function mirror(w, h) {
   const d = Math.hypot(cam.position.x+52, cam.position.z+118); U.uHasMir.value = 0; if (low || d > 190 || cam.position.y < wl) return; if (!water.some(m => fr2.intersectsObject(m))) return;
   const s = phone ? .4 : .6; if (!mir) { mir = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }); U.uMirror.value = mir.texture; } mir.setSize(Math.round(w*s), Math.round(h*s));
   refl.set(1, 0, 0, 0, 0, -1, 0, 2*wl, 0, 0, 1, 0, 0, 0, 0, 1); mc.projectionMatrix.copy(cam.projectionMatrix); mc.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mc.matrixAutoUpdate = false; mc.matrixWorldAutoUpdate = false; mc.matrixWorld.multiplyMatrices(refl, cam.matrixWorld); mc.matrixWorldInverse.copy(mc.matrixWorld).invert(); U.uMirM.value.multiplyMatrices(mc.projectionMatrix, mc.matrixWorldInverse);
-  for (const m of water) m.visible = false; if (grass) grass.visible = false; U.uClip.value = wl+.02; const cy = U.uCam.value.y; U.uCam.value.y = 2*wl-cy; R.setRenderTarget(mir); R.clear(); R.render(scene, mc); R.setRenderTarget(null); U.uCam.value.y = cy; U.uClip.value = -999; for (const m of water) m.visible = true; if (grass) grass.visible = true; U.uHasMir.value = 1;
+  for (const m of water) m.visible = false; if (grass) grass.visible = false; const shy = phone ? mirrorShy() : []; for (const m of shy) m.visible = false; U.uClip.value = wl+.02; const cy = U.uCam.value.y; U.uCam.value.y = 2*wl-cy; R.setRenderTarget(mir); R.clear(); R.render(scene, mc); R.setRenderTarget(null); U.uCam.value.y = cy; U.uClip.value = -999; for (const m of water) m.visible = true; if (grass) grass.visible = true; for (const m of shy) m.visible = true; U.uHasMir.value = 1;
 }
 const fr2 = new THREE.Frustum(); let grass;
 function buildGrass() { const n = Math.ceil(Q.grass/.085), a = []; for (let z = -n; z < n; z++) for (let x = -n; x < n; x++) if (x*x+z*z < n*n) a.push(x, z); const g = new THREE.InstancedBufferGeometry(), v = []; for (const [x, l] of [[-.03, .8], [.0, 1], [.028, .7]]) v.push(x-.006, 0, 0, x+.006, 0, 0, x*1.5, l, 0); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); g.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(a), 2)); g.instanceCount = a.length/2; grass = new THREE.Mesh(g, mk(S.grassV, S.grassF)); grass.frustumCulled = false; scene.add(grass); }
@@ -533,7 +541,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); try { ses
 function loop(t) {
   requestAnimationFrame(loop); const ms = t-last, dt = Math.min(ms/1000, .1); last = t; if (document.hidden) return; U.uTime.value = t/1000; walk(dt); skyTick(dt); huntTick(dt, t); budTick(dt, t); fire.tick(cam, yaw, ground, HH*size.d, cam.fov); const busy = auto || fly || goal || fire.on || bud || hunt || showing || vel.lengthSq() > 1e-3 || Math.abs(yaw-calmA[0])+Math.abs(pitch-calmA[1]) > 1e-4 || U.uWet.value > .01 || U.uSnow.value > .01 || Object.values(keys).some(Boolean); calmA = [yaw, pitch]; if (busy) calmT = t; const calmNow = t-calmT > 1500; if (calmNow && t-drawn < 62) return; drawn = t; dim += ((fire.on ? .55 : 1)-dim)*(1-Math.exp(-dt*.8)); R.toneMappingExposure = expo*dim; draw(); frames++;
   if (frames > 40 && ms < 400 && !calmNow) { if (ms > 27) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow-1); } if (slow > 30 && scale <= .55 && Q.lod > 16) { Q.lod *= .6; Q.plants *= .7; Q.things *= .7; if (grass) grass.geometry.instanceCount >>= 1; lastA = [9, 9]; slow = 0; } if (slow > 30 && scale > .5) { scale = Math.max(.5, scale*.84); slow = 0; } if (fast > 600 && scale < 1) { scale = Math.min(1, scale*1.1); fast = 0; } }
-  guide(t); if (frames%20 === 0 && !showing) mapFor(farOut()); if (wide && !showing && !$('map').classList.contains('big')) { const b = $('mapi').getBoundingClientRect(), k = 7; if (frames%6 === 0) setMap(k, b.width/2-(pos.x-MO[0])/MX*b.width*k, b.height/2-(pos.z-MO[1])/MZ*b.height*k); } const px = (pos.x-MO[0])/MX*100, py = (pos.z-MO[1])/MZ*100; $('me').style.cssText = `left:${px}%;top:${py}%;transform:translate(-50%,-50%) rotate(${-yaw}rad) scale(${1/mv.k})`;
+  guide(t); navShow(); if (frames%20 === 0 && !showing) mapFor(farOut()); if (navi.map(pos, yaw, MO[0], MO[1], MX, MZ, dt)) return; if (wide && !showing && !$('map').classList.contains('big')) { const b = $('mapi').getBoundingClientRect(), k = 7; if (frames%6 === 0) setMap(k, b.width/2-(pos.x-MO[0])/MX*b.width*k, b.height/2-(pos.z-MO[1])/MZ*b.height*k); } const px = (pos.x-MO[0])/MX*100, py = (pos.z-MO[1])/MZ*100; $('me').style.cssText = `left:${px}%;top:${py}%;transform:translate(-50%,-50%) rotate(${-yaw}rad) scale(${1/mv.k})`;
 }
 const rest = () => new Promise(r => setTimeout(r, 0));
 // light from the lamps in the west, drawn from above, 2 points per metre

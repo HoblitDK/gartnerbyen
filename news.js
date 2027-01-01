@@ -1,6 +1,6 @@
 // One line of local headlines at the very bottom: it rolls through, folds away and comes back every few minutes while no route or menu is open. Closed with the cross it stays away until the next visit. Headlines only, a click opens the article at odense.dk.
 // The titles come from outside, so they are only ever set as text, and only links to www.odense.dk are kept. data/news.json is fetched every hour by a job at GitHub.
-import { t, store } from './lang.js?v=1798761878';
+import { t, store } from './lang.js?v=1798762450';
 export function makeNews($, busy, quiet) {
   const root = document.documentElement, bar = $('news'), run = $('newsrun'); let list = null, live = false, spent = false, ended = false, wait = 0, last = 0, on = store.get('news') !== '0', stop = false;
   const load = async () => { if (list) return list; try { const r = await fetch('https://raw.githubusercontent.com/hoblitdk/gartnerbyen/main/data/news.json', { cache: 'no-cache' }).catch(() => null), q = r?.ok ? r : await fetch('data/news.json', { cache: 'no-cache' }); const d = await q.json(), now = Date.now(); list = d.filter(x => { try { const u = new URL(x[1]); return typeof x[0] === 'string' && u.protocol === 'https:' && u.hostname === 'www.odense.dk' ; } catch { return false; } }).filter((x, i) => i < 3 || now-Date.parse(x[2]) < 14*864e5).slice(0, 5); } catch { list = []; } return list; };
