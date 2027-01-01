@@ -1,7 +1,7 @@
 // The turns of a route that are worth telling. A small bend, or a step to the side that ends in the same direction, is not one.
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), W = 12;
 // one point for every metre, counted from the goal, so that the points stay put while you walk
-function metres(L) { const P = [], R = [...L].reverse(); let rest = 0; for (let i = 1; i < R.length; i++) { const a = R[i-1], b = R[i], d = Math.hypot(b[0]-a[0], b[1]-a[1]); for (; rest < d; rest++) P.push([a[0]+(b[0]-a[0])*rest/d, a[1]+(b[1]-a[1])*rest/d]); rest -= d; } return P; }
+export function metres(L) { const P = [], R = [...L].reverse(); let rest = 0; for (let i = 1; i < R.length; i++) { const a = R[i-1], b = R[i], d = Math.hypot(b[0]-a[0], b[1]-a[1]); for (; rest < d; rest++) P.push([a[0]+(b[0]-a[0])*rest/d, a[1]+(b[1]-a[1])*rest/d]); rest -= d; } return P; }
 // [{ left: metres from the turn to the goal, right, size }], first turn first
 export function turns(L) {
   const P = metres(L).reverse(), n = P.length-1, T = []; if (n < 12) return T;
