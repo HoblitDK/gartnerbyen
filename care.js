@@ -1,6 +1,6 @@
 // "Hvis det går galt", "Skadedyr" and "Hund og husdyr": numbers and advice, each with the official page it comes from. Used by cards on the page and by hjaelp.html, which has no 3D and stays on the phone.
 // A wrong number here can do harm. Change nothing without the source, and have a second person check it (ideas/7_hjaelp/FACTS.md is written from this file by ideas/tests/facts.mjs).
-import { en, store } from './lang.js?v=1798775375';
+import { en, store } from './lang.js?v=1798776382';
 export const READ = ['1. januar 2027', '1 January 2027'];
 const L = a => a[en ? 1 : 0], E = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x) e.textContent = x; return e; }, A = (x, u, c) => { const a = E('a', c, x); a.href = u; if (/^http/.test(u)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }, tel = n => 'tel:'+(n.length > 4 ? '+45' : '')+n.replace(/ /g, '');
 // name, phone, text, source

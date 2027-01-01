@@ -1,6 +1,6 @@
 // "Min udlejer": an address gives the landlord, how to reach them, and the house rules in short. Only where the landlord's own page says so (poi/waste_contacts.json, marked SURE); for the rest one chooses from the list. No names of persons.
-import { en } from './lang.js?v=1798775375';
-import { WHO } from './report.js?v=1798775375';
+import { en } from './lang.js?v=1798776382';
+import { WHO } from './report.js?v=1798776382';
 const L = a => a[en ? 1 : 0], E = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x) e.textContent = x; return e; }, A = (x, u, c) => { const a = E('a', c, x); a.href = u; if (/^http/.test(u)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; };
 // street, from, to (every second number), landlord
 const KD = 'KD Selskaberne', VG = 'VG Bolig', LM = 'Lejeboligmægleren', GH = 'Green-House', OB = 'Odense Boligselskab';
