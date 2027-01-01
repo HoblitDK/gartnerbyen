@@ -1,7 +1,7 @@
 // "Lige nu i Gartnerbyen": departures, power, water and heating, weather and electricity on one card. The electricity price comes from live.json, made by the page's own job (.github/scripts/live.py), so visitors never ask the companies.
 // A price that is too old is not shown. Faults are never shown here, only the way to the official pages, because none of them gives data that others may read.
-import { en } from './lang.js?v=1798779133';
-import { css } from './care.js?v=1798779133';
+import { en } from './lang.js?v=1798805519';
+import { css } from './care.js?v=1798805519';
 const L = a => a[en ? 1 : 0], E = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x) e.textContent = x; return e; }, A = (x, u, c) => { const a = E('a', c, x); a.href = u; if (/^http/.test(u)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; };
 // øre per kWh with VAT. Vores Elnet, ordinary homes (C): night 0-6, day 6-17 and 21-24, peak 17-21. from, to (not included). After the last date only the raw price is shown
 export const NET = [['2027-01-01', '2027-04-01', 10, 30.01, 90.04], ['2027-04-01', '2027-10-01', 10, 15.01, 39.03]];

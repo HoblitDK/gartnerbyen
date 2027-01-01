@@ -114,12 +114,12 @@ html.m:has(#charge:not([hidden])) #tour,html.m:has(#sort:not([hidden])) #tour{di
 <div id="lift" class="p" hidden><button id="up" data-ta="upl" data-t="up"></button><button id="down" data-ta="downl" data-t="down"></button></div>
 <nav id="dock" class="p"><button id="nhere" class="tip" data-ta="here"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM12 2v3M12 19v3M2 12h3M19 12h3M12 13.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z"/></svg></button><button id="nopen" data-i="pin" aria-expanded="false" data-t="where"></button><button id="fly" data-i="fly" aria-pressed="false"></button><button id="nfull" class="tip" data-ta="full" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></nav>
 <div id="news" class="p" role="region" data-ta="news" hidden><button id="newsp" class="x"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M8.500 6v12M15.500 6v12"/><path class="pl" d="M8 5.500v13l10-6.500Z"/></svg></button><b data-t="newso"></b><div id="newsr"><span id="newsrun"></span></div><button id="newsx" class="x" data-ta="newsx">✕</button></div>
-<div id="ver" aria-hidden="true">2.4</div>
+<div id="ver" aria-hidden="true">2.5</div>
 <div id="load"><img src="data/cover.jpg" alt=""><div class="t"><h1 data-t="title">Hej Gartnerbyen</h1><p class="sub" data-t="title2">Gå rundt, og find hjælp i dit kvarter</p><p id="step" role="status">Henter Gartnerbyen</p><div id="track"><div id="bar"></div></div></div></div>
 <script>
 // If the browser has kept old files beside new ones, the page cannot start: fetch every file again and start over, once.
 { let done = false; const heal = async () => { if (done || document.body.classList.contains('ready')) return; done = true; try { if (sessionStorage.getItem('heal')) return; sessionStorage.setItem('heal', '1'); const v = document.querySelector('script[type=module]').src; await Promise.all([location.pathname, v, ...performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin) && /\.js(\?|$)/.test(n))].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); } catch {} };
 addEventListener('error', heal, true); addEventListener('unhandledrejection', heal); }
 </script>
-<script type="module" src="app.js?v=1798779133"></script>
+<script type="module" src="app.js?v=1798805519"></script>
 </body></html>
