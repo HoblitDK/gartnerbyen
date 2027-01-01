@@ -1,6 +1,6 @@
 // What people who live here know the place by, seen on street photos and missing in the map data: the red corner house with its tiled roof, the brick houses at the tram stop,
 // yellow pavers and low brown plants by the tracks, the signs at the square. Shapes and colours only, no photos. Where each window stands is a guess.
-const RED = [.3, .135, .095], YELLOW = [.56, .42, .22], TILE = [.45, .17, .085], WHITE = [.72, .71, .68], LEAD = [.23, .25, .27];
+const RED = [.4, .185, .125], YELLOW = [.56, .42, .22], TILE = [.45, .17, .085], WHITE = [.72, .71, .68], LEAD = [.23, .25, .27];
 export function makeKit() {
   const p = [], n = [], c = [], m = [], ix = []; let sd = 11; const rn = () => (sd = sd*16807%2147483647)/2147483647;
   // four corners, the colour and the side that is seen. g: 1 a window pane, which may be lit at night
@@ -28,9 +28,11 @@ export function makeKit() {
 const GONE = [[-182.3, -153.4, 255.2, 275.5], [-333, -260.8, 308.2, 320], [-252.9, -190.5, 307.7, 320.3]];
 const TRACK = [.17, .165, .085], PAVER = [.43, .365, .27];
 export function tidyReal(meshes) {
-  for (const s of meshes) { const G = s.geometry, B = G.boundingBox, I = G.index?.array, P = G.attributes.position, C = G.attributes.c0; if (!I || !C || !B || B.max.x < -460 || B.min.x > 275 || B.max.z < 250 || B.min.z > 325) continue; let hit = false; const own = GONE.filter(g => B.max.x > g[0] && B.min.x < g[1] && B.max.z > g[2] && B.min.z < g[3]), to = new Map(), rest = [];
+  for (const s of meshes) { const G = s.geometry, B = G.boundingBox, I = G.index?.array, P = G.attributes.position, C = G.attributes.c0; if (!I || !C || !B || B.max.x < -460 || B.min.x > 275 || B.max.z < 232 || B.min.z > 325) continue; let hit = false; const own = GONE.filter(g => B.max.x > g[0] && B.min.x < g[1] && B.max.z > g[2] && B.min.z < g[3]), to = new Map(), rest = [];
     for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i+1], c = I[i+2], x = P.getX(a), z = P.getZ(a), y = Math.max(P.getY(a), P.getY(b), P.getY(c));
       if (y > .45 && own.some(g => [a, b, c].every(k => P.getX(k) > g[0] && P.getX(k) < g[1] && P.getZ(k) > g[2] && P.getZ(k) < g[3]))) { I[i+1] = I[i+2] = a; hit = true; continue; }
+      // the house furthest west, north of the tram stop, is yellow brick
+      if (x < -300 && x > -360 && z > 248 && z < 267 && y > .5 && C.getX(a) > .6 && C.getX(a) < .64 && C.getZ(a) > .55 && C.getZ(a) < .58) { for (const q of [a, b, c]) to.set(q, YELLOW); continue; }
       const r = 0|C.getX(a)*255+.5, g = 0|C.getY(a)*255+.5, mid = z > 282 && z < 292.8, grass = r === 56 && g === 69 || r === 60 && g === 75, bed = r === 113 && g === 110 || r === 101 && g === 82, pave = r === 99 && g === 96 || r === 93 && g === 90, east = x > 14; if (!grass && !bed && !pave) continue;
       const zs = [z, P.getZ(b), P.getZ(c)], xs = [x, P.getX(b), P.getX(c)], cx = (xs[0]+xs[1]+xs[2])/3, v = east ? x < 275 && Math.min(...zs) > 285.4 && Math.max(...zs) < 292.9 ? grass ? TRACK : [.185, .155, .085] : null : x < -450 ? null : grass ? Math.min(...zs) > 281.5 && Math.max(...zs) < 293.2 ? TRACK : null : bed ? mid && (x < -327 || x > -250) ? [.185, .155, .085] : null : z > 262 && z < 309 && !mid && !(cx > -60 && z < 272) ? PAVER : null; if (v) for (const q of [a, b, c]) to.set(q, v); else if (pave && !east) rest.push(i); }
     for (let more = true; more;) { more = false; for (const i of rest) { const k = [I[i], I[i+1], I[i+2]], n = k.filter(q => to.has(q)).length; if (n && n < 3) { for (const q of k) to.set(q, PAVER); more = true; } } }
@@ -50,7 +52,15 @@ export function buildReal(THREE, mat, ground) {
   { const a = [193.2, 262.2], b = [258, 265], dark = [.055, .06, .065], k = Math.hypot(3.6, 15), y0 = 6.9, y1 = 10.5; K.quad([a[0], y0, a[1]+.5], [b[0], y0, b[1]+.5], [b[0], y1, b[1]-14.5], [a[0], y1, a[1]-14.5], dark, [0, 15/k, 3.6/k]); K.quad([a[0], y1, a[1]-14.5], [b[0], y1, b[1]-14.5], [b[0], y0, 227.5], [a[0], y0, 227], dark, [0, .98, -.18]); for (const [x, z, s] of [[a[0], a[1], -1], [b[0], b[1], 1]]) K.quad([x, y0, z+.5], [x, y0, 227.2], [x, y1, z-14.5], [x, y1, z-14.5], [.5, .5, .49], [s, 0, 0]); K.box(a[0]-.2, b[0]+.2, 6.1, 6.95, 262.6, 262.75, dark); }
   // the tall red sign by the petrol station
   K.box(-72.35, -70.65, -.2, 9.6, 269.75, 270.15, red);
-  circus(K, ground); return K.mesh(THREE, mat);
+  crossing(K, ground); circus(K, ground); return K.mesh(THREE, mat);
+}
+// the crossing at Classic Curry: zebra stripes and traffic lights, as on photos. Their exact places are guesses
+function crossing(K, ground) {
+  const W = [.72, .72, .7], flat = (x0, x1, z0, z1) => K.quad(...[[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [x, ground(x, z)+.035, z]), W, [0, 1, 0]);
+  for (const [z0, z1] of [[276.4, 282.2], [292.8, 299]]) for (let z = z0; z < z1; z += 1) flat(-153, -149.8, z, z+.5);
+  for (const [x0, x1, z] of [[-145.6, -140.2, 270.6], [-134.6, -128.4, 270.6], [-142.2, -134.6, 301.6]]) for (let x = x0; x < x1; x += 1) flat(x, x+.5, z, z+3);
+  const dark = [.06, .065, .07], lamp = [[.35, .02, .015], [.3, .17, .02], [.02, .3, .07]];
+  for (const [x, z, s] of [[-148.6, 275.2, 'w'], [-148.6, 300.2, 'w'], [-127.4, 275, 'e'], [-131.6, 300.4, 'e'], [-149.2, 284, 'w'], [-127, 291.6, 'e']]) { const y = ground(x, z), d = s === 'e' ? 1 : -1; K.box(x-.06, x+.06, y-.2, y+3.3, z-.06, z+.06, dark); K.box(x+d*.06-.14, x+d*.06+.14, y+2.35, y+3.3, z-.16, z+.16, dark); lamp.forEach((c, i) => K.on(s, x+d*.2, z-.1, z+.1, y+3-i*.3, y+3.2-i*.3, .01, c)); }
 }
 // Cirkuspladsen: the round ring with a low wall and wooden seats, tall slim masts in red, white and blue, play posts of raw timber and round tables. The ring lies where the map has the round gravel spot. Size, and where each mast and post stands, are guesses
 export const RING = [-268.8, -15.2, 7.1];
