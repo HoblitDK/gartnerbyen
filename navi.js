@@ -1,5 +1,5 @@
 // The view while you are on the way somewhere, like a navigation system: the next turn at the top, time and metres left at the bottom, and a round map that turns with you.
-import { t, en } from './lang.js?v=1798764973';
+import { t, en } from './lang.js?v=1798765132';
 const A = { up: 'M17 30V6M8 15l9-9 9 9', right: 'M9 30V17a5 5 0 0 1 5-5h13M20 5l7 7-7 7', left: 'M25 30V17a5 5 0 0 0-5-5H7M14 5l-7 7 7 7', back: 'M10 30V13a7 7 0 0 1 14 0v11M17 18l7 7 7-7', flag: 'M9 30V5M9 6h16l-4 6 4 6H9' };
 const svg = k => '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="'+A[k]+'"/></svg>';
 const near = d => (d < 30 ? Math.max(5, Math.round(d/5)*5) : Math.round(d/10)*10)+' m', far = d => d >= 950 ? (d/1000).toFixed(1).replace('.', en ? '.' : ',')+' km' : Math.max(5, d < 30 ? Math.round(d/5)*5 : Math.round(d/10)*10)+' m';

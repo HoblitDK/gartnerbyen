@@ -108,5 +108,5 @@ html.m:has(#charge:not([hidden])) #tour,html.m:has(#sort:not([hidden])) #tour{di
 { let done = false; const heal = async () => { if (done || document.body.classList.contains('ready')) return; done = true; try { if (sessionStorage.getItem('heal')) return; sessionStorage.setItem('heal', '1'); const v = document.querySelector('script[type=module]').src; await Promise.all([location.pathname, v, ...performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin) && /\.js(\?|$)/.test(n))].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); } catch {} };
 addEventListener('error', heal, true); addEventListener('unhandledrejection', heal); }
 </script>
-<script type="module" src="app.js?v=1798764973"></script>
+<script type="module" src="app.js?v=1798765132"></script>
 </body></html>
