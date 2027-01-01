@@ -1,5 +1,5 @@
 // The phone says the next turn while it follows you. Off until somebody presses "Stemme"; then remembered. The browser's own voices are used, and nothing is sent by this page.
-import { en } from './lang.js?v=1798776382';
+import { en } from './lang.js?v=1798779133';
 const cap = s => s[0].toUpperCase()+s.slice(1), SS = window.speechSynthesis, L = (d, e, u) => u ? e : d;
 const turn = (n, u) => (Math.abs(n.size) < 1.047 ? L('hold ', 'keep ', u) : L('drej ', 'turn ', u))+side(n, u), side = (n, u) => n.right ? L('til højre', 'right', u) : L('til venstre', 'left', u);
 // o: get(), set(v) for what is remembered; duck(on) turns music down; no() when the phone has no Danish voice; change()

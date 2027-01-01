@@ -1,7 +1,7 @@
 // Where is there sun? Worked out from the houses in the model and the real path of the sun over Odense on today's date.
 // data/height.png is the model seen from straight above, one point per metre, made by ideas/height.mjs: value/8-4 is the height in metres. Trees are not in it.
 // The heights are good to about 1 m. So every answer is worked out three times, 1 m lower and higher too, times are rounded inwards to a quarter, and a place that depends on that metre is called uncertain.
-import { en } from './lang.js?v=1798776382';
+import { en } from './lang.js?v=1798779133';
 const X0 = -420, Z0 = -260, W = 900, H = 740, D2R = Math.PI/180, L = (d, e) => en ? e : d;
 // what it is called, how it reads in a sentence, and the points that count
 const ring = (x, z, r) => [[x, z], ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => [x+r*Math.cos(k*Math.PI/4), z+r*Math.sin(k*Math.PI/4)])];
