@@ -9,7 +9,8 @@ let cost, H, open;
 const PRICE = [14, 2, 12, 22, 4, 5, 16];
 export function makeGrid(free, ground, slow, inside, kind) {
   cost = new Uint8Array(NX*NZ); H = new Float32Array(NX*NZ); open = free;
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0+i*S, z = Z0+j*S; if (!(free(x+.12, z+.12) && free(x+.38, z+.12) && free(x+.12, z+.38) && free(x+.38, z+.38))) continue; const k = j*NX+i, s = slow(x+.25, z+.25), g = kind[k]; H[k] = ground(x+.25, z+.25); cost[k] = Math.max(PRICE[g], s === 2 && g !== 1 && g !== 2 && g !== 5 ? 40 : 0); if (g !== 1 && x < -78 && z < -26 && z > -160 && inside(x, z, PRIVATE)) cost[k] = 60; }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0+i*S, z = Z0+j*S; if (!(free(x+.12, z+.12) && free(x+.38, z+.12) && free(x+.12, z+.38) && free(x+.38, z+.38))) continue; const k = j*NX+i, s = slow(x+.25, z+.25), g = kind[k]; H[k] = ground(x+.25, z+.25); cost[k] = Math.max(PRICE[g], s === 2 && g !== 1 && g !== 2 && g !== 5 ? 40 : 0); if (g !== 1 && x < -78 && z < -26 && z > -160 && inside(x, z, PRIVATE)) cost[k] = 60;
+    if (x > -278 && x < -260 && z > 275 && z < 300 && g !== 1 && !(x < -272 && z > 285 && z < 290)) cost[k] = x > -271.6 && x < -269.6 ? 2 : Math.max(cost[k], 30); } // at the tram stop one crosses on the zebra stripes
   // a little dearer along a wall or the edge of the grass, so that the line keeps to the middle of the path
   const c = cost.slice(); for (let j = 2; j < NZ-2; j++) for (let i = 2; i < NX-2; i++) { const k = j*NX+i, v = c[k]; if (!v) continue; const n = [c[k-1], c[k+1], c[k-NX], c[k+NX]]; if (n.includes(0)) cost[k] = v+(v > 2 ? 4 : 1); else if (v < 6 && n.some(w => w > v+3)) cost[k] = v+1; else if (v < 6 && !(c[k-2] && c[k+2] && c[k-NX*2] && c[k+NX*2])) cost[k] = v+1; }
 }

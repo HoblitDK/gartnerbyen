@@ -1,6 +1,6 @@
 // The card "Bus, letbane og taxi": the next departures by the timetable, from data/transit.json (Rejseplanen, CC BY 4.0; made by build/make_transit.py).
 // It always goes by the real time in Odense, never by the slider for the time of day. Delays are not known here, so there is a link to the live board.
-import { en, t } from './lang.js?v=1798766622';
+import { en, t } from './lang.js?v=1798767364';
 const live = n => 'https://www.rejseplan.dk/bin/stboard.exe/mn?L=vs_rp4&boardType=dep&input='+n+'&ml=m&productsFilter=1111111111111111&protocol=https%3A&selectDate=today&start=yes&time=now';
 // id: the place in poi.js that has the route. at: which stop in the file, side: its number there
 export const STOPS = { tram: { n: 'Bolbro', at: 'tram', sides: [[8608704, ['mod centrum og SDU', 'towards the city and SDU']], [8608754, ['mod Tarup', 'towards Tarup']]], live: 8608704, each: 2 },

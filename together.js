@@ -1,7 +1,7 @@
 // Walking together. Everyone who opens the same secret link sends where the figure stands (x, y, z, direction, and on foot, in the car or flying) through two free, open message servers.
 // Both get the same messages, so one is enough. Everything is encrypted with a key made from the link, so the servers cannot read it. It works on mobile networks too, because nobody has to reach the other's phone.
 // Nothing is sent before someone says yes.
-import { makeVoice } from './voice.js?v=1798766622';
+import { makeVoice } from './voice.js?v=1798767364';
 const SERVERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], enc = new TextEncoder(), dec = new TextDecoder();
 const COL = [[.75, .1, .06], [.05, .3, .75], [.85, .5, .03], [.1, .5, .16], [.5, .12, .6], [.03, .5, .55], [.8, .22, .42]];
 export const newRoom = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b&31]).join('');

@@ -111,6 +111,7 @@ in vec3 wp, wn, wq; in vec2 vuv; in vec4 vc; flat in vec4 vm; uniform sampler2DA
       a=mix(clamp(vm.w/255.,.12,.8),.85,fr); c=lit(alb,wp,n,sh,.5)*.6+env*mix(.1,.8,fr);
     #endif
     if(vm.w>.5&&vm.y<.5&&vm.x>200.) c+=uNight*vec3(1.,.75,.45)*1.6*step(.3,dot(alb,vec3(.33)));
+    if(uNight>.01&&wp.y>2.&&wp.y<9.&&vm.w<.5&&length(wp.xz-vec2(-138.,287.))<19.&&alb.r>.08&&alb.g<.01&&abs(n.y)<.2) c+=uNight*vec3(.95,.025,.01); // the red lamps of the traffic lights
     o=vec4(fogged(c,wp),a); }
   #endif
   #ifdef TONE_MAPPING

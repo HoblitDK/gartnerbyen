@@ -1,30 +1,30 @@
 import * as THREE from './three.module.min.js';
 import { MeshoptDecoder } from './meshopt_decoder.mjs';
-import * as S from './shaders.js?v=1798766622';
-import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798766622';
-import { STOPS, getTransit, transitCard, board, liveLink } from './transit.js?v=1798766622';
-import { KINDS, carGeo, shadeGeo, shadeV, shadeF, carV, carHead, carBody as carPaint } from './cars.js?v=1798766622';
-import { tidy } from './tidy.js?v=1798766622';
-import { makeGrid, field, route } from './nav.js?v=1798766622';
-import { plantWest } from './west.js?v=1798766622';
-import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798766622';
-import { PRIVATE } from './nav.js?v=1798766622';
-import { makeRoads, driveField, driveRoute } from './drive.js?v=1798766622';
-import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798766622';
-import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798766622';
-import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798766622';
-import { loadFest, buildFest, pruneBoxes } from './fest.js?v=1798766622';
-import { makeMusic } from './music.js?v=1798766622';
-import { festCard } from './festcard.js?v=1798766622';
-import { POI, NEARBY } from './poi.js?v=1798766622';
-import { buildSigns } from './signs.js?v=1798766622';
-import { makeTurns } from './turns.js?v=1798766622';
-import { makeNavi } from './navi.js?v=1798766622';
-import { tidyReal, buildReal, realSigns, ringWall } from './real.js?v=1798766622';
-import { makeNews } from './news.js?v=1798766622';
-import { together, newRoom, okRoom } from './together.js?v=1798766622';
-import { makeFire } from './fire.js?v=1798766622';
-import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798766622';
+import * as S from './shaders.js?v=1798767364';
+import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798767364';
+import { STOPS, getTransit, transitCard, board, liveLink } from './transit.js?v=1798767364';
+import { KINDS, carGeo, shadeGeo, shadeV, shadeF, carV, carHead, carBody as carPaint } from './cars.js?v=1798767364';
+import { tidy } from './tidy.js?v=1798767364';
+import { makeGrid, field, route } from './nav.js?v=1798767364';
+import { plantWest } from './west.js?v=1798767364';
+import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798767364';
+import { PRIVATE } from './nav.js?v=1798767364';
+import { makeRoads, driveField, driveRoute } from './drive.js?v=1798767364';
+import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798767364';
+import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798767364';
+import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798767364';
+import { loadFest, buildFest, pruneBoxes } from './fest.js?v=1798767364';
+import { makeMusic } from './music.js?v=1798767364';
+import { festCard } from './festcard.js?v=1798767364';
+import { POI, NEARBY } from './poi.js?v=1798767364';
+import { buildSigns } from './signs.js?v=1798767364';
+import { makeTurns } from './turns.js?v=1798767364';
+import { makeNavi } from './navi.js?v=1798767364';
+import { tidyReal, buildReal, realSigns, ringWall } from './real.js?v=1798767364';
+import { makeNews } from './news.js?v=1798767364';
+import { together, newRoom, okRoom } from './together.js?v=1798767364';
+import { makeFire } from './fire.js?v=1798767364';
+import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798767364';
 // a link opened from inside an app comes back with its place in ?h=, because the way out of the app has no room for a #
 { const h = new URLSearchParams(location.search).get('h'); if (h && /^[\w=&.,%:-]{1,200}$/.test(h)) history.replaceState(null, '', location.pathname+'#'+h); }
 const INAPP = /FBAN|FBAV|FB_IAB|FBIOS|Messenger/.test(navigator.userAgent) ? 'Facebook' : /Instagram/.test(navigator.userAgent) ? 'Instagram' : '';
@@ -450,7 +450,7 @@ const music = makeMusic($, () => en); new ResizeObserver(() => document.document
 // the music belongs to the way: it opens up as Tinderbox comes closer, and steps back while friends talk
 function musicTick() { if (!fest) return; const on = aim === 'fest' || away(); if (!on) return music.stop(); music.start(); music.near(clamp(fest.on(pos.x, pos.z)[1]/fest.len, 0, 1)); music.duck(!!bud?.voice?.on); }
 function openFest(tab) { if (typeof tab !== 'string') tab = 'line'; if (locked) document.exitPointerLock(); openMenu(false); closeSort(); if ($('map').classList.contains('big')) bigMap(false); panel = 'fest'; $('charget').textContent = t('fest'); const days = Math.ceil((Date.UTC(2027, 5, 23, 22)-realNow())/864e5);
-  const show = k => { const y = $('charge').scrollTop; festCard($('chargeb'), { en, tab: k, days, music, show, friend: canBud && { n: bud?.size, go: () => { closeSort(); if (bud?.size) openFriend(); else askJoin(''); } } }); $('charge').scrollTop = y; }; show(tab); $('charges').innerHTML = t('fesrc'); $('charge').hidden = false; $('charge').scrollTop = 0; }
+  const show = k => { const y = $('charge').scrollTop; festCard($('chargeb'), { en, tab: k, days, music, show, friend: canBud && { n: bud?.size, go: () => { closeSort(); if (bud?.size) openFriend(); else askJoin(''); } }, home: away() ? () => { closeSort(); wayTo(placeName(PLACES[0]), PLACES[0][2], PLACES[0][3]); } : null }); $('charge').scrollTop = y; }; show(tab); $('charges').innerHTML = t('fesrc'); $('charge').hidden = false; $('charge').scrollTop = 0; }
 function openCharge(i) { if (locked) document.exitPointerLock(); openMenu(false); closeSort(); if ($('map').classList.contains('big')) bigMap(false); const E = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x) e.textContent = x; return e; }, far = c => Math.hypot(pos.x-c.at[0], pos.z-c.at[1]), own = window.top === window.self;
   const order = CHARGE.map((c, k) => k).sort((a, b) => far(CHARGE[a])-far(CHARGE[b])); chargeAt = i ?? order[0]; panel = 'charge'; $('charget').textContent = t('charget'); const B = $('chargeb'), tabs = E('div', 'tabs'); B.textContent = '';
   for (const k of order) { const b = E('button', 'g', CHARGE[k].n[en ? 1 : 0]); b.append(E('small', '', Math.round(far(CHARGE[k])/10)*10+' m')); b.setAttribute('aria-pressed', k === chargeAt); b.onclick = () => openCharge(k); tabs.append(b); }
@@ -492,7 +492,7 @@ $('we').firstElementChild.hidden = $('wenote').hidden = window.top !== window.se
 let real = null, hunt = null, gnomes = null, PATHS = [], huntT = 0; const clock2 = s => t('min', Math.floor(s/60), Math.floor(s%60));
 function startHunt() { openMenu(false); if (aim) setAim(aim); if (fly) setFly(false); closeSort(); $('hint').hidden = true; const F = field([near(-21, 256)]), P = hidingPlaces(PATHS, free, (x, z) => !!route(F, x, z)); if (!gnomes) { gnomes = new THREE.InstancedMesh(gnomeGeo(THREE), MAT.f, 10); gnomes.frustumCulled = false; scene.add(gnomes); } hunt = { P, left: P.map((_, i) => i), t0: performance.now(), pop: null, n: P.length }; gnomes.visible = true; placeGnomes(); if (!matchMedia('(pointer:coarse)').matches) foldKeys(true); $('hunt').hidden = false; huntT = 0; say(t('huntgo'), 9000); }
 function placeGnomes(up = 0) { const H = hunt; let n = 0; for (const i of H.left) { const [x, z, a] = H.P[i]; gnomes.setMatrixAt(n++, _m.compose(_p.set(x, ground(x, z)-.01, z), _q.setFromAxisAngle(_s.set(0, 1, 0), a).clone(), _s.set(1.15, 1.15, 1.15))); } if (H.pop) { const [x, z] = H.P[H.pop.i], u = H.pop.u; gnomes.setMatrixAt(n++, _m.compose(_p.set(x, ground(x, z)+u*1.3, z), _q.setFromAxisAngle(_s.set(0, 1, 0), u*11).clone(), _s.setScalar(1.15*(1-u*u)+.001))); } gnomes.count = n; gnomes.instanceMatrix.needsUpdate = true; }
-function stopHunt() { hunt = null; if (gnomes) gnomes.visible = false; $('hunt').hidden = true; }
+function stopHunt() { hunt = null; if ($('say').textContent === t('huntgo')) $('say').hidden = true; if (gnomes) gnomes.visible = false; $('hunt').hidden = true; }
 function huntTick(dt, now) { const H = hunt; if (!H) return; if (H.pop) { H.pop.u += dt*1.1; if (H.pop.u >= 1) { H.pop = null; if (!H.left.length) { const s = (H.end-H.t0)/1e3, b = Math.min(s, parseFloat(store.get('hunt')) || 1e9); store.set('hunt', b.toFixed(1)); stopHunt(); say(t('huntend', clock2(s), clock2(b)), 12000); return fire.start(12000); } } placeGnomes(); }
   if (H.near) $('hunta').style.transform = `rotate(${Math.atan2(-(H.near[0]-pos.x), -(H.near[1]-pos.z))*-1+yaw}rad)`; if (now-huntT < 200) return; huntT = now; let best = 1e9, k = -1; for (const i of H.left) { const d = Math.hypot(H.P[i][0]-pos.x, H.P[i][1]-pos.z); if (d < best) { best = d; k = i; } } H.near = k < 0 ? null : H.P[k]; const got = H.n-H.left.length, T = '<b>'+t('huntn', got)+(fly ? '</b>, '+t('huntfly') : small.matches ? '</b> · '+t('huntm', Math.round(best)) : '</b>, '+t('huntd', Math.round(best))); if (H.left.length && $('huntt').innerHTML !== T) $('huntt').innerHTML = T;
   if (!fly && best < 1.9 && !H.pop) { H.left.splice(H.left.indexOf(k), 1); H.pop = { i: k, u: 0 }; if (H.left.length) say(t('huntf', got+1), 2500); else H.end = performance.now(); } }
@@ -515,8 +515,8 @@ const roomIn = H => { const v = new URLSearchParams(H.slice(1)).get('sammen'); r
 // ---------- fireworks: a countdown on New Year's Eve, a show at midnight in Odense, and a show at any time from the menu ----------
 const fire = makeFire(THREE, scene, U, phone || low), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, realNow = () => Date.now()+(window.__skew || 0), YEAR = (() => { const d = new Date(realNow()+36e5); return d.getUTCMonth() === 0 && d.getUTCDate() === 1 ? d.getUTCFullYear() : d.getUTCFullYear()+1; })(), MIDNIGHT = Date.UTC(YEAR, 0, 1)-36e5; let lastS = null;
 // on a phone the card of a place opens low when you arrive, so that the place itself stays in sight. "More" opens all of it
-function lowCard() { if (!phone || flat2.matches) return; const c = ['charge', 'sort'].map($).find(c => !c.hidden); if (!c) return; let b = c.querySelector('.morec'); if (!b) { b = El('button', 'y morec'); b.onclick = () => { c.classList.remove('low'); c.scrollTop = 0; }; c.append(b); } b.textContent = t('morec'); let h = c.querySelector('.here'); if (!h) { h = El('p', 'here'); c.querySelector('.bar').after(h); } h.textContent = t('herenow'); c.classList.add('low'); c.scrollTop = 0; }
-$('sortq').addEventListener('focus', () => $('sort').classList.remove('low')); for (const i of ['charge', 'sort']) new MutationObserver(() => { if ($(i).hidden) $(i).classList.remove('low'); }).observe($(i), { attributes: true, attributeFilter: ['hidden'] });
+function lowCard() { const c = ['charge', 'sort'].map($).find(c => !c.hidden); if (!c) return; let h = c.querySelector('.here'); if (!h) { h = El('p', 'here'); c.querySelector('.bar').after(h); } h.textContent = t('herenow'); c.classList.add('at'); if (!phone || flat2.matches) return; let b = c.querySelector('.morec'); if (!b) { b = El('button', 'y morec'); b.onclick = () => { c.classList.remove('low'); c.scrollTop = 0; }; c.append(b); } b.textContent = t('morec'); c.classList.add('low'); c.scrollTop = 0; }
+$('sortq').addEventListener('focus', () => $('sort').classList.remove('low')); for (const i of ['charge', 'sort']) new MutationObserver(() => { if ($(i).hidden) $(i).classList.remove('low', 'at'); }).observe($(i), { attributes: true, attributeFilter: ['hidden'] });
 let dusk = null; function fireShow(ms, look) { fire.start(ms, ms > 2e5); $('hint').hidden = true; if (U.uNight.value < .9) { dusk = [ownTime, hour]; ownTime = true; dayBtn(''); setHour(23); } if (look && !auto) { looked = performance.now(); pitch = fly ? .12 : .32; } fireBtn(); }
 function fireBtn() { const left = Math.ceil((MIDNIGHT-realNow())/1e3), on = fire.on; $('nfire').hidden = $('nloud').hidden = !(on || left > 0 && left < 3600); $('nfire').setAttribute('aria-pressed', on); $('nfirem').setAttribute('aria-pressed', on); for (const i of ['nloud', 'nloudm']) $(i).setAttribute('aria-pressed', fire.loud); const p = n => String(n).padStart(2, '0'), s = on ? t('stop') : left > 0 ? (left >= 3600 ? Math.floor(left/3600)+'.' : '')+p(Math.floor(left/60)%60)+'.'+p(left%60) : t('fire'), e = $('nfire').lastElementChild; if (e.textContent !== s) e.textContent = s; $('nfire').setAttribute('aria-label', t(on ? 'firestop' : 'firenow')); return left; }
 function fireTick() { const left = fireBtn(); fire.distant(!calm && left < 6*3600 && left > -3*3600 && U.uNight.value > .9); if (left !== lastS) { if (left <= 10 && left > 0) { $('count').hidden = false; $('count').textContent = left; } if (left <= 0 && lastS > 0) { $('count').hidden = false; $('count').textContent = t('newyear', YEAR); setTimeout(() => $('count').hidden = true, 9000); if (showing) endShow(true); openMenu(false); fireShow(3e5, true); } lastS = left; } }
