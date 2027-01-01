@@ -1,7 +1,7 @@
 // Genbrugsstation Snapindvej, built on the page itself: yard, fence, gates and sign.
 // Known: the outline and the three gates (OpenStreetMap through Overture), and the places of the containers, lamps and trees (measured on an aerial photo).
 // Guessed: fence, sign, and which container holds what. The names on the signs are Odense Renovation's own for Snapindvej.
-import { COLOR, groupColor } from './sort.js?v=1798774202';
+import { COLOR, groupColor } from './sort.js?v=1798775375';
 import * as THREE from './three.module.min.js';
 const FENCES = [[[-238.8, 5.9], [-191.9, 43.9], [-160, 2.8], [-155, -1.7], [-149.3, -5], [-114.5, -48.6]], [[-68.9, -137.8], [-22.7, -112.3], [-15.7, -108.5]]];
 export const OUTLINE = [[-202, 248], [-210, 247], [-217, 244], [-232, 228], [-234, 219], [-235, 211], [-231, 203], [-220, 192], [-208, 185], [-197, 179], [-190, 175], [-169, 163], [-164, 160], [-151, 186], [-150, 195], [-151, 202], [-153, 208], [-187, 243], [-193, 246]].map(([x, y]) => [x, -y]);

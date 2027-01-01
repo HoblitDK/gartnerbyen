@@ -1,5 +1,5 @@
 // "Fuld container eller affald": a ready text with the place, and the landlords' own ways to report. The page sends and keeps nothing itself.
-import { en, t } from './lang.js?v=1798774202';
+import { en, t } from './lang.js?v=1798775375';
 // found by the data hunter on the companies' own pages, January 2027. One chooses one's own landlord, because a container's owner is not known. n name, tel, mail, url [address, text da, text en], h [hours]
 export const WHO = [
   { n: 'KD Selskaberne', tel: '76 10 99 90', mail: 'Gartnerbyen@kdselskaberne.dk' },

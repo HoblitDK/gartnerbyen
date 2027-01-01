@@ -1,17 +1,18 @@
 // The phone says the next turn while it follows you. Off until somebody presses "Stemme"; then remembered. The browser's own voices are used, and nothing is sent by this page.
-import { en } from './lang.js?v=1798774202';
+import { en } from './lang.js?v=1798775375';
 const cap = s => s[0].toUpperCase()+s.slice(1), SS = window.speechSynthesis, L = (d, e, u) => u ? e : d;
 const turn = (n, u) => (Math.abs(n.size) < 1.047 ? L('hold ', 'keep ', u) : L('drej ', 'turn ', u))+side(n, u), side = (n, u) => n.right ? L('til højre', 'right', u) : L('til venstre', 'left', u);
 // o: get(), set(v) for what is remembered; duck(on) turns music down; no() when the phone has no Danish voice; change()
 export function makeSpeak(o) {
-  let on = false, eng = o.get() === 'en', list = [], aim = null, last = '', lastAt = -1e9, said = {}, back = false, good = 0, busy = false, moved = 0, was = null, pre = false, preAt = 0, backAt = -1e9;
+  let dest = null, goneAt = -1e9, on = false, eng = o.get() === 'en', list = [], aim = null, last = '', lastAt = -1e9, said = {}, back = false, good = 0, busy = false, moved = 0, was = null, pre = false, preAt = 0, backAt = -1e9;
   const load = () => { try { list = SS?.getVoices() || []; } catch { list = []; } }; load(); SS?.addEventListener?.('voiceschanged', load);
   const asEn = () => en || eng, pick = u => { const V = list.filter(v => (u ? /^en/i : /^da/i).test(v.lang)); return V.find(v => v.localService) || V[0] || null; };
   function say(da, e) { if (!on || !SS) return false; const u = asEn(), v = pick(u); if (!v && list.length) return false; const s = (pre ? L('Ny rute. ', 'New route. ', u) : '')+L(da, e, u), q = new SpeechSynthesisUtterance(s); q.lang = v?.lang || (u ? 'en-GB' : 'da-DK'); if (v) q.voice = v; q.rate = 1; pre = false; const end = () => { if (busy === q) { busy = false; o.duck(false); } }; q.onend = q.onerror = end; if (SS.speaking || SS.pending) SS.cancel(); busy = q; o.duck(true); SS.speak(q); last = s; lastAt = performance.now(); return true; }
   const clear = () => { said = {}; back = false; good = 0; pre = false; };
+  const go = name => { goneAt = performance.now(); say('Gå mod '+name+'. Jeg siger til, når du skal dreje.', 'Walk towards '+(en ? name : 'the place you chose')+'. I will tell you when to turn.'); };
   const S = { get on() { return on; }, get able() { return !!SS; }, get last() { return last; }, get busy() { return !!busy; }, get english() { return eng; },
     // called in the press itself: iPhone lets a page speak only after that
-    start(name) { if (!SS) return; load(); on = true; if (list.length && !pick(asEn())) { on = false; o.no(); o.change(); return; } o.set(eng ? 'en' : '1'); clear(); say('Gå mod '+name+'. Jeg siger til, når du skal dreje.', 'Walk towards '+(en ? name : 'the place you chose')+'. I will tell you when to turn.'); o.change(); },
+    start(name) { if (!SS) return; load(); on = true; dest = name; if (list.length && !pick(asEn())) { on = false; o.no(); o.change(); return; } o.set(eng ? 'en' : '1'); clear(); go(name); o.change(); },
     stop(keep) { if (!keep) o.set('0'); on = false; try { SS?.cancel(); } catch {} busy = false; o.duck(false); o.change(); }, useEnglish(name) { eng = true; S.start(name); },
     // the chosen voice comes back by itself on the next route
     resume(name) { if (!on && o.get() && o.get() !== '0') S.start(name); }, prime() { if (!SS || !o.get() || o.get() === '0') return; try { const q = new SpeechSynthesisUtterance(' '); q.volume = 0; SS.speak(q); } catch {} }, hush() { if (on) S.stop(true); },
@@ -20,7 +21,7 @@ export function makeSpeak(o) {
     fresh() { if (on) { clear(); pre = true; preAt = performance.now(); } },
     // s: the route as the screen shows it; T: the turns ahead [{ d, right }]; v: metres a second or null; pos
     tell(s, T, pos) {
-      if (!on || !s || !s.track || s.seek) return; const now = performance.now(); if (aim !== s.aim) { aim = s.aim; clear(); }
+      if (!on || !s || !s.track || s.seek) return; const now = performance.now(); if (aim !== s.aim || dest !== s.name) { const other = dest != null && dest !== s.name; aim = s.aim; dest = s.name; clear(); if (other) { go(dest); return; } } if (busy && now-goneAt < 6000) return;
       if (pre && now-preAt < 1200) return;
       // silent while one stands still
       if (!was || Math.hypot(pos.x-was[0], pos.z-was[1]) > 1.5) { was = [pos.x, pos.z]; moved = now; } if (now-moved > 6000) return;

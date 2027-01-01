@@ -1,1 +1,1 @@
-{"name": "Gå gennem Gartnerbyen", "short_name": "Gartnerbyen", "start_url": "../", "scope": "../", "display": "fullscreen", "background_color": "#17201c", "theme_color": "#17201c", "icons": [{"src": "icon512.png", "sizes": "512x512", "type": "image/png"}]}
+{"name": "Hej Gartnerbyen", "short_name": "Hej", "start_url": "../", "scope": "../", "display": "fullscreen", "background_color": "#17201c", "theme_color": "#17201c", "icons": [{"src": "icon192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon512.png", "sizes": "512x512", "type": "image/png"}]}

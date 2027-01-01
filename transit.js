@@ -1,6 +1,6 @@
 // The card "Bus, letbane og taxi": the next departures by the timetable, from data/transit.json (Rejseplanen, CC BY 4.0; made by build/make_transit.py).
 // It always goes by the real time in Odense, never by the slider for the time of day. Delays are not known here, so there is a link to the live board.
-import { en, t } from './lang.js?v=1798774202';
+import { en, t } from './lang.js?v=1798775375';
 const live = n => 'https://www.rejseplan.dk/bin/stboard.exe/mn?L=vs_rp4&boardType=dep&input='+n+'&ml=m&productsFilter=1111111111111111&protocol=https%3A&selectDate=today&start=yes&time=now';
 // id: the place in poi.js that has the route. at: which stop in the file, side: its number there
 export const STOPS = { tram: { n: 'Bolbro', at: 'tram', sides: [[8608704, ['mod centrum og SDU', 'towards the city and SDU']], [8608754, ['mod Tarup', 'towards Tarup']]], live: 8608704, each: 2 },
@@ -25,6 +25,10 @@ export function board(id, ms) {
   const B = El('div', 'deps'), s = STOPS[id]; if (!data) { B.append(El('p', 'd', t('trget'))); return B; } dayNow = odenseDay(ms).day; let n = 0, old = false;
   for (const [side, name] of s.sides) { const R = next(id, side, s.each, ms); if (!R) { old = true; continue; } if (name && R.length) B.append(El('b', 'side', L(name))); for (const r of R) { const d = El('div', 'dep'), [a, b] = when(r), w = El('span', 'w', a); if (b) w.append(El('small', '', b)); d.append(El('i', '', r[0] === 'L' ? t('trl') : r[0]), El('span', '', t('trto', r[1])), w); B.append(d); n++; } }
   if (old) B.append(El('p', '', t('trold'))); else if (!n) B.append(El('p', '', t('trnone'))); return B;
+}
+// the next departures one can reach on foot: at least the walk and two minutes more. [[direction, ['14.37', '14.45']]], or null when there is nothing sure to say
+export function reach(id, walk, ms) {
+  if (!data || !STOPS[id]) return null; const o = []; for (const [side, name] of STOPS[id].sides) { const R = next(id, side, 40, ms); if (!R) return null; const A = R.filter(r => r[2] >= walk+2 && r[2] < 180).slice(0, innerHeight < 620 ? 1 : 2); if (A.length) o.push([name ? L(name).replace(/ (og|and) SDU$/, '') : STOPS[id].d ? L(STOPS[id].d) : L([STOPS[id].n, STOPS[id].n]), A.map(r => clock(r[3]))]); } return o.length ? o : null;
 }
 export const liveLink = id => Out(t('trlive'), live(STOPS[id].live), 'btn');
 // the whole card. o: { tab, ms, minutes(id), go(id), house, show(tab) }

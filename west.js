@@ -1,5 +1,5 @@
 // Planting and lights along the way to the recycling station. The woods and single trees follow an aerial photo; every single trunk, the bushes, lamps and benches are placed by the computer.
-import { inside, OUTLINE } from './station.js?v=1798774202';
+import { inside, OUTLINE } from './station.js?v=1798775375';
 const WOOD = [ // outline, trees per 100 m2, height from and to
   [[[-240, -92], [-222, -78], [-212, -60], [-203, -36], [-215, -20], [-236, -28], [-250, -40], [-252, -56], [-246, -74]], 2.1, 10, 15],
   [[[-254, -120], [-234, -120], [-230, -92], [-240, -86], [-250, -96]], 1.7, 8, 12],
