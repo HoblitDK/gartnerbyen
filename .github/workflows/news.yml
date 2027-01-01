@@ -1,11 +1,11 @@
 name: Headlines
 on:
   schedule:
-    - cron: '17 5-21 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/scripts/news.py', '.github/workflows/news.yml']
+    paths: ['.github/scripts/news.py', '.github/scripts/sky.py', '.github/workflows/news.yml']
 permissions:
   contents: write
 concurrency: news
@@ -16,10 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 .github/scripts/news.py
-      # the branch "news" holds one file in one commit, replaced every time, so that no archive builds up
+      - run: python3 .github/scripts/sky.py
+      # the branch "news" holds the headlines and the clouds in one commit, replaced every time, so that no archive builds up
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           blob=$(git hash-object -w news.json)
-          tree=$(printf '100644 blob %s\tnews.json\n' "$blob" | git mktree)
+          tree=$({ printf '100644 blob %s\tnews.json\n' "$blob"; [ ! -f sky.json ] || printf '100644 blob %s\tsky.json\n' "$(git hash-object -w sky.json)"; } | git mktree)
           git push -qf origin "$(git commit-tree "$tree" -m 'Headlines')":refs/heads/news
