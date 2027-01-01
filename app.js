@@ -1,30 +1,30 @@
 import * as THREE from './three.module.min.js';
 import { MeshoptDecoder } from './meshopt_decoder.mjs';
-import * as S from './shaders.js?v=1798767364';
-import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798767364';
-import { STOPS, getTransit, transitCard, board, liveLink } from './transit.js?v=1798767364';
-import { KINDS, carGeo, shadeGeo, shadeV, shadeF, carV, carHead, carBody as carPaint } from './cars.js?v=1798767364';
-import { tidy } from './tidy.js?v=1798767364';
-import { makeGrid, field, route } from './nav.js?v=1798767364';
-import { plantWest } from './west.js?v=1798767364';
-import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798767364';
-import { PRIVATE } from './nav.js?v=1798767364';
-import { makeRoads, driveField, driveRoute } from './drive.js?v=1798767364';
-import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798767364';
-import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798767364';
-import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798767364';
-import { loadFest, buildFest, pruneBoxes } from './fest.js?v=1798767364';
-import { makeMusic } from './music.js?v=1798767364';
-import { festCard } from './festcard.js?v=1798767364';
-import { POI, NEARBY } from './poi.js?v=1798767364';
-import { buildSigns } from './signs.js?v=1798767364';
-import { makeTurns } from './turns.js?v=1798767364';
-import { makeNavi } from './navi.js?v=1798767364';
-import { tidyReal, buildReal, realSigns, ringWall } from './real.js?v=1798767364';
-import { makeNews } from './news.js?v=1798767364';
-import { together, newRoom, okRoom } from './together.js?v=1798767364';
-import { makeFire } from './fire.js?v=1798767364';
-import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798767364';
+import * as S from './shaders.js?v=1798767904';
+import { buildStation, binLabels, ENTRY, inside, OUTLINE } from './station.js?v=1798767904';
+import { STOPS, getTransit, transitCard, board, liveLink } from './transit.js?v=1798767904';
+import { KINDS, carGeo, shadeGeo, shadeV, shadeF, carV, carHead, carBody as carPaint } from './cars.js?v=1798767904';
+import { tidy } from './tidy.js?v=1798767904';
+import { makeGrid, field, route } from './nav.js?v=1798767904';
+import { plantWest } from './west.js?v=1798767904';
+import { BINS, BIN_EN, bands, groupColor, itemColor, ABOUT, NAMES, STATION, STATION_EN, find, answer, name } from './sort.js?v=1798767904';
+import { PRIVATE } from './nav.js?v=1798767904';
+import { makeRoads, driveField, driveRoute } from './drive.js?v=1798767904';
+import { PARKS, CHARGE, GUEST, live, buildCharge, stand } from './charge.js?v=1798767904';
+import { SEASONS, WEATHER, seasonOf, look as skyLook, odenseNow, makeFall } from './weather.js?v=1798767904';
+import { gnomeGeo, hidingPlaces } from './hunt.js?v=1798767904';
+import { loadFest, buildFest, pruneBoxes } from './fest.js?v=1798767904';
+import { makeMusic } from './music.js?v=1798767904';
+import { festCard } from './festcard.js?v=1798767904';
+import { POI, NEARBY } from './poi.js?v=1798767904';
+import { buildSigns } from './signs.js?v=1798767904';
+import { makeTurns } from './turns.js?v=1798767904';
+import { makeNavi } from './navi.js?v=1798767904';
+import { tidyReal, buildReal, realSigns, ringWall } from './real.js?v=1798767904';
+import { makeNews } from './news.js?v=1798767904';
+import { together, newRoom, okRoom } from './together.js?v=1798767904';
+import { makeFire } from './fire.js?v=1798767904';
+import { t, en, setEn, paint, label, store, EN_PLACE } from './lang.js?v=1798767904';
 // a link opened from inside an app comes back with its place in ?h=, because the way out of the app has no room for a #
 { const h = new URLSearchParams(location.search).get('h'); if (h && /^[\w=&.,%:-]{1,200}$/.test(h)) history.replaceState(null, '', location.pathname+'#'+h); }
 const INAPP = /FBAN|FBAV|FB_IAB|FBIOS|Messenger/.test(navigator.userAgent) ? 'Facebook' : /Instagram/.test(navigator.userAgent) ? 'Instagram' : '';
@@ -348,9 +348,9 @@ function driveOn(dt) { const r = car.r; const want = r.v[car.i]; car.v = Math.ma
 // out on the side of the pavement, or on the other side if there is no room
 function getOut() { if (!car?.on) return; car.on = false; const rx = Math.cos(car.h), rz = -Math.sin(car.h); /* stand behind the car, so that it stays in sight */ const back = [5.5, 4.5].map(k => [car.x+Math.sin(car.h)*k+rx*.9, car.z+Math.cos(car.h)*k+rz*.9]).find(p => free(...p)), k = [2, -2, 2.6, -2.6].find(k => free(car.x+rx*k, car.z+rz*k)), [x, z] = back || (k ? [car.x+rx*k, car.z+rz*k] : near(car.x, car.z)); pos.set(x, ground(x, z)+eye, z); pitch = -.05; wayAt.set(1e9, 0, 0); lastA = [9, 9]; }
 // close to a wall one looks along the house and not into it: the most open way a little to one side
-const along = (g, h) => { const D = Math.hypot(h[0]-g[0], h[1]-g[1]); if (D > 7) return [...h, 1.7]; const a0 = Math.atan2(h[0]-g[0], h[1]-g[1]); let best = -1, B = [...h, 1.7]; for (const o of [-1.25, -1.05, -.85, .85, 1.05, 1.25]) { const a = a0+o; let r = 0; while (r < 24 && free(g[0]+Math.sin(a)*(r+1), g[1]+Math.cos(a)*(r+1))) r++; if (r > best) { best = r; B = [g[0]+Math.sin(a)*14, g[1]+Math.cos(a)*14, 1.7]; } } return B; };
+const along = (g, h) => { const D = Math.hypot(h[0]-g[0], h[1]-g[1]); if (D > 7) return [...h, 1.7]; let a0 = Math.atan2(h[0]-g[0], h[1]-g[1]); const R = (a, d = 1) => { let r = 0; while (r < 25 && free(g[0]+Math.sin(a)*(r+d), g[1]+Math.cos(a)*(r+d))) r += d; return r; }; if (D < 1) { let w = 1e9; for (let a = 0; a < 6.28; a += .2) { const v = R(a, .25); if (v < w) { w = v; a0 = a; } } } let best = -1e9, A = a0; for (const o of [-1.42, -1.3, -1.15, -1, 1, 1.15, 1.3, 1.42]) { const a = a0+o, v = R(a)+.5*(R(a-.25)+R(a+.25))-3*Math.abs(o); if (v > best) { best = v; A = a; } } return [g[0]+Math.sin(A)*14, g[1]+Math.cos(A)*14, 1.7]; };
 // what one has come to see: [x, z, height above the ground]. The view turns to it on the last stretch and rests there
-function sight() { const g = way && AIM[aim].goals?.[way.goal]; if (!g || round) return null; if (aim === 'spot') { const s = AIM.spot, p = POI[s.poi], q = PLACES.find(q => q[0] === s.poi); if (p?.v) return [...p.v, 1]; if (p?.s) return [...p.s, 1.75]; if (q) return [q[4], q[5], 2.2]; return s.name && s.from && Math.hypot(s.from[0]-g[0], s.from[1]-g[1]) > 1 ? along(g, s.from) : null; }
+function sight() { const g = way && AIM[aim].goals?.[way.goal]; if (!g || round) return null; if (aim === 'spot') { const s = AIM.spot, p = POI[s.poi], q = PLACES.find(q => q[0] === s.poi); if (p?.v) return [...p.v, 1]; if (p?.s) return [...p.s, 1.75]; if (q) return [q[4], q[5], 2.2]; return s.name && s.from ? s.look ||= along(g, s.from) : null; }
   if (aim === 'waste') return [g[0], g[1], 1]; if (aim === 'guest') return AIM.guest.at ? null : [GUEST[0], GUEST[1]-8.6, 2.1]; if (aim === 'charge') { const c = CHARGE[AIM.charge.at ?? way.goal]; return [...c.posts[1], 1.2]; } if (aim === 'fest' && fest.gate) return [...fest.gate, 4]; if (aim === 'friend') { const f = pal(); return f ? [f.g.position.x, f.g.position.z, 1.6] : null; } return null; }
 const angle = d => Math.atan2(Math.sin(d), Math.cos(d)), ease = x => x*x*(3-2*x); let gaze = null;
 // turns the head like a person: softly in, softly out, never faster than about 100 degrees a second
@@ -446,7 +446,7 @@ function realMap() { let i = 0; const T = bud ? [...bud.who.values()].map(f => [
 let touched = 0; for (const n of ['pointerdown', 'pointerup', 'pointermove']) addEventListener(n, e => { if (n !== 'pointermove' || e.buttons) touched = performance.now(); }, true);
 const flat2 = matchMedia('(orientation:landscape) and (max-height:560px)'), news = makeNews($, () => !!aim || fly && phone || flat2.matches || !!round || ['menu', 'charge', 'sort', 'join', 'note', 'geoask'].some(i => !$(i).hidden) || $('map').classList.contains('big') || !$('hunt').hidden || !$('count').hidden || fire.on || MIDNIGHT-realNow() < 12e5 && realNow()-MIDNIGHT < 3e5, () => performance.now()-touched > 5e3, () => !aim && !(fly && phone) && !flat2.matches && !round && $('hunt').hidden && !fire.on); setInterval(() => { if (!document.hidden) news.tick(); }, 350);
 $('nnews').onclick = async () => { const r = await news.toggle(); $('nnews').setAttribute('aria-pressed', news.on); if (r === 'none') say(t('newsno'), 5000); };
-const music = makeMusic($, () => en); new ResizeObserver(() => document.documentElement.style.setProperty('--tb', ($('tour').offsetHeight || -8)+'px')).observe($('tour'));
+const music = makeMusic($, () => en); new ResizeObserver(() => document.documentElement.style.setProperty('--tb', ($('tour').offsetHeight || -8)+'px')).observe($('tour')); new ResizeObserver(() => { const s = $('nsheet'); if (!s.classList.contains('open')) document.documentElement.style.setProperty('--nx', (flat2.matches ? 0 : Math.max(0, s.offsetHeight-85))+'px'); }).observe($('nsheet'));
 // the music belongs to the way: it opens up as Tinderbox comes closer, and steps back while friends talk
 function musicTick() { if (!fest) return; const on = aim === 'fest' || away(); if (!on) return music.stop(); music.start(); music.near(clamp(fest.on(pos.x, pos.z)[1]/fest.len, 0, 1)); music.duck(!!bud?.voice?.on); }
 function openFest(tab) { if (typeof tab !== 'string') tab = 'line'; if (locked) document.exitPointerLock(); openMenu(false); closeSort(); if ($('map').classList.contains('big')) bigMap(false); panel = 'fest'; $('charget').textContent = t('fest'); const days = Math.ceil((Date.UTC(2027, 5, 23, 22)-realNow())/864e5);
