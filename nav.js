@@ -14,6 +14,14 @@ export function makeGrid(free, ground, slow, inside, kind) {
   // a little dearer along a wall or the edge of the grass, so that the line keeps to the middle of the path
   const c = cost.slice(); for (let j = 2; j < NZ-2; j++) for (let i = 2; i < NX-2; i++) { const k = j*NX+i, v = c[k]; if (!v) continue; const n = [c[k-1], c[k+1], c[k-NX], c[k+NX]]; if (n.includes(0)) cost[k] = v+(v > 2 ? 4 : 1); else if (v < 6 && n.some(w => w > v+3)) cost[k] = v+1; else if (v < 6 && !(c[k-2] && c[k+2] && c[k-NX*2] && c[k+NX*2])) cost[k] = v+1; }
 }
+// the steps between Gartnertorvet and the ramp. avoid(true) makes them so dear that one goes by the ramp, unless one stands on them already
+// steeper than 9 % over about 2 m: too much for a pram or a wheelchair
+const STEEP = .09; function steep(i, j, k) { if (i < 4 || j < 4 || i > NX-5 || j > NZ-5) return false; for (const [d, l] of [[1, 1], [NX, 1], [NX+1, 1.414], [NX-1, 1.414]]) { let a = k, b = k, n = 0; while (n < 4 && cost[a-d] && Math.abs(H[a-d]-H[a]) < .3*l) { a -= d; n++; } while (n < 8 && b < k+4*d && cost[b+d] && Math.abs(H[b+d]-H[b]) < .3*l) { b += d; n++; } const L = n < 4 ? 0 : n*S*l; if (L && Math.abs(H[a]-H[b]) > STEEP*L) return true; } return false; }
+export const STEPS = [-6.6, -2, 183, 198.5]; let dear = null;
+export function avoid(v) { if (!!dear === v) return; if (!v) { for (const [k, c] of dear) cost[k] = c; dear = null; return; } dear = []; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0+i*S, z = Z0+j*S, k = j*NX+i; if (cost[k] && x < -6.6 && x > -32 && z > 185 && z < 196.5) { dear.push([k, cost[k]]); cost[k] = 2; } // the ramp itself is narrow, but made for this
+    else if (cost[k] && (x >= STEPS[0] && x < STEPS[1] && z >= STEPS[2] && z < STEPS[3] || steep(i, j, k))) { dear.push([k, cost[k]]); cost[k] = 60; } } }
+// the finished grid, for the light guest page, which gets it ready made as a picture (data/walk.png, made by ideas/tests/grid.mjs)
+export const peek = () => ({ cost, H }), useGrid = (c, h) => { cost = c; H = h; open = (x, z) => { const k = at(x, z); return k >= 0 && cost[k] > 0; }; };
 const line = (x, z, X, Z) => { const n = Math.ceil(Math.hypot(X-x, Z-z)/.1); for (let i = 1; i <= n; i++) if (!open(x+(X-x)*i/n, z+(Z-z)*i/n)) return false; return true; };
 const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], W = [5, 5, 5, 5, 7, 7, 7, 7];
 const at = (x, z) => { const i = Math.floor((x-X0)/S), j = Math.floor((z-Z0)/S); return i < 1 || j < 1 || i >= NX-1 || j >= NZ-1 ? -1 : j*NX+i; };
